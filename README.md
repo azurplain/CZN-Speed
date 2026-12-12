@@ -10,7 +10,7 @@
 
 - **无侵入外部控制**：零进程内模块注入、零 `ptrace` 调试附加（`TracerPid=0`），避免传统 Hook 方案带来的内存模块痕迹。
 - **全场景流速叠加**：支持战斗、剧情对话、随机事件演出及 UI 过渡动画加速；倍率直接叠加在游戏当前流速之上（例如游戏内置 `2.0×` 叠加额外 `1.5×` = 实际 `3.0×`）。
-- **现代暗色控制台（CustomTkinter）**：实时显示当前实例编号、ADB 端口、场景激活状态与已调整的调度器数量，并提供当前档位高亮反馈。
+- **CustomTkinter 暗色控制台**：实时显示当前实例编号、ADB 端口、场景激活状态与已调整的调度器数量，并提供当前档位高亮反馈；支持双击 `.bat` 或桌面快捷方式一键启动。
 - **系统级全局热键**：支持 `Alt + 1`（`1.0×`）、`Alt + 2`（`1.5×`）、`Alt + 3`（`2.0×`），无需切出模拟器窗口即可随时升降速。
 - **自动状态卫生保护**：
   - 切出游戏窗口（进入后台）自动暂停叠加并恢复游戏原始速度。
@@ -23,7 +23,7 @@
 
 ### 1. PC 端环境
 - **操作系统**：Windows 10 / 11
-- **Python 环境**：Python 3.12+（推荐在项目根目录 `.venv` 中安装 `customtkinter`）
+- **Python 环境**：Python 3.12+（首次启动会自动检测并在 `.venv` 中安装 `customtkinter`）
 - **模拟器**：MuMu 模拟器 15（默认安装路径 `C:\Program Files\Netease\MuMuPlayer\nx_main\adb.exe`）
 
 ### 2. 模拟器端底层模块栈（Android 15）
@@ -41,16 +41,12 @@
 
 ## 安装与使用方法
 
-### 1. 安装界面依赖
-在项目根目录打开 PowerShell，安装 `customtkinter`（若未安装，程序会自动回退到标准 `ttk` 界面）：
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install customtkinter
-```
+### 1. 一键创建桌面快捷方式
+右键点击 **`创建桌面快捷方式.ps1`** → 选择 **「使用 PowerShell 运行」**，脚本会自动在**桌面**生成 **`卡厄思倍速控制台`** 快捷方式（不受运行位置限制，双击即可启动）。
 
 ### 2. 启动控制台
 1. 启动 MuMu 模拟器 15 实例，打开《卡厄思梦境》并进入游戏主界面。
-2. 右键点击 **`Start-Speed.ps1`**，选择 **「使用 PowerShell 运行」**（或直接运行 `.\Start-Speed.ps1`）。
+2. 直接双击桌面上的 **`卡厄思倍速控制台`** 快捷方式（或双击项目目录内的 **`启动倍速控制台.bat`**）。首次启动会自动初始化虚拟环境并安装 `customtkinter`。
 3. **首次连接授权**：模拟器屏幕会弹出 Magisk 超级用户请求弹窗（请求给 `Shell` 授予 Root 权限），点击 **「允许（永久记住选择）」** 即可。
 
 ### 3. 快捷键说明
@@ -67,15 +63,17 @@
 
 ```text
 CZN-Speed/
-├── Start-Speed.ps1          # Windows 一键启动入口（调用 .venv/Scripts/pythonw.exe）
-├── controller_native.py     # 核心控制器：实例发现、哈希校验、su -c 会话管理与异常恢复
-├── runtime_session.py       # ADB 多开端口自动识别、Magisk su 命令封装与临时目录清理
-├── gui.py                   # CustomTkinter 暗色控制台界面与 Win32 全局热键监听
-├── test_refactor.py         # 模拟器端口发现与会话清理单元测试
-├── requirements.txt         # Python 依赖声明（customtkinter）
+├── 启动倍速控制台.bat                  # 双击直接启动入口（无黑框，自带目录定位）
+├── 创建桌面快捷方式.ps1              # 一键生成桌面快捷方式（不受运行位置限制）
+├── Start-Speed.ps1                     # 自动检测/安装依赖并启动 Python GUI
+├── controller_native.py                # 核心控制器：实例发现、哈希校验、su -c 会话管理与异常恢复
+├── runtime_session.py                  # ADB 多开端口自动识别、Magisk su 命令封装与临时目录清理
+├── gui.py                              # CustomTkinter 暗色控制台界面与 Win32 全局热键监听
+├── test_refactor.py                    # 模拟器端口发现与会话清理单元测试
+├── requirements.txt                    # Python 依赖声明（customtkinter）
 └── tools/
-    ├── native-clock         # Android 端外部时钟读写辅助程序
-    └── native-clock.sha256  # 辅助程序完整性校验摘要
+    ├── native-clock                    # Android 端外部时钟读写辅助程序
+    └── native-clock.sha256             # 辅助程序完整性校验摘要
 ```
 
 ---

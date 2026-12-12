@@ -5,6 +5,15 @@ import threading
 import time
 from ctypes import wintypes
 
+try:
+    import customtkinter as ctk
+except ImportError as exc:
+    raise RuntimeError(
+        '缺少界面依赖库 customtkinter。\n'
+        '请在项目目录运行以下命令安装后重试：\n'
+        '.\\.venv\\Scripts\\python.exe -m pip install customtkinter'
+    ) from exc
+
 
 def exercise(c, multiplier, seconds):
     baseline = c.heartbeat()
@@ -22,12 +31,6 @@ def exercise(c, multiplier, seconds):
 
 
 def gui(c):
-    try:
-        import customtkinter as ctk
-    except ImportError:
-        _legacy_ttk_gui(c)
-        return
-
     ctk.set_appearance_mode('dark')
     ctk.set_default_color_theme('blue')
 
@@ -290,62 +293,6 @@ def gui(c):
         except Exception as e:
             scene_badge.configure(text='● 连接异常，已停止控制', text_color=ERR_COLOR)
             error_label.configure(text=str(e), text_color=ERR_COLOR)
-            return
-        window.after(500, poll)
-
-    window.after(100, poll)
-    try:
-        window.mainloop()
-    finally:
-        hotkeys.close()
-
-
-def _legacy_ttk_gui(c):
-    """Fallback standard Tk UI if customtkinter is not installed."""
-    import tkinter as tk
-    from tkinter import ttk
-
-    window = tk.Tk()
-    window.title('卡厄思 · 外部倍速控制 v3.2')
-    window.geometry('660x400')
-    window.resizable(False, False)
-    status = tk.StringVar(value='连接成功，额外倍率 1×（未加速）')
-    ttk.Label(
-        window,
-        text=f"国际服 {getattr(c, 'game_version', 'unknown')} · 实例 {c.instance_index} · {c.serial}",
-        font=('Microsoft YaHei UI', 15),
-    ).pack(pady=(20, 8))
-    ttk.Label(window, text='外部进程控制 · Magisk su 授权 · 不注入 Frida').pack()
-    row = ttk.Frame(window)
-    row.pack(pady=18)
-
-    def setfactor(v):
-        try:
-            c.factor(v)
-        except Exception as e:
-            status.set(str(e))
-
-    for label, value in [('恢复原速', 1), ('额外 1.5×', 1.5), ('额外 2×', 2)]:
-        ttk.Button(row, text=label, command=lambda v=value: setfactor(v)).pack(side='left', padx=8)
-    ttk.Label(window, textvariable=status, wraplength=500).pack(pady=6)
-    hotkeys = GlobalHotkeys()
-
-    def hotkey_poll():
-        for value in hotkeys.poll():
-            setfactor(value)
-        window.after(50, hotkey_poll)
-
-    window.after(50, hotkey_poll)
-
-    def poll():
-        try:
-            s = c.heartbeat()
-            state = ('战斗/演出' if s['battle'] else '事件/界面') if s['contentReady'] else '等待进入游戏'
-            if not s['foreground']:
-                state = '后台，已恢复'
-            status.set(f"{state} | 额外 {s['factor']}× | 已调整 {s['modified']} 个调度器")
-        except Exception as e:
-            status.set('连接异常：' + str(e))
             return
         window.after(500, poll)
 
