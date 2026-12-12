@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+controller.lock
+runtime-state.json
+runtime-native-state.json
+evidence/
+*.log
+*.tmp

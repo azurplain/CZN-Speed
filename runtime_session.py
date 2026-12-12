@@ -1,0 +1,133 @@
+"""ADB discovery and owned runtime cleanup for MuMu 15."""
+import json
+import re
+import shlex
+import subprocess
+from pathlib import Path
+
+ROOT=Path(__file__).resolve().parent
+ADB=Path(r'C:\Program Files\Netease\MuMuPlayer\nx_main\adb.exe')
+MANAGER=ADB.with_name('MuMuManager.exe')
+SERIAL=None
+INSTANCE_INDEX=None
+STATE=ROOT/'runtime-state.json'
+
+def run(args, timeout=10):
+    return subprocess.run([str(x) for x in args], capture_output=True, text=True,
+                          encoding='utf-8', timeout=timeout,
+                          creationflags=subprocess.CREATE_NO_WINDOW)
+
+def detect_target_instance(package_name: str) -> str:
+    global SERIAL, INSTANCE_INDEX
+    SERIAL=None; INSTANCE_INDEX=None
+    candidates={}; errors=[]
+    try:
+        result=run([MANAGER,'info','-v','all'])
+        data=json.loads(result.stdout) if result.returncode==0 else {}
+        rows=data.values() if isinstance(data,dict) else data
+        for row in rows:
+            if not isinstance(row,dict):continue
+            if not row.get('is_android_started') or str(row.get('android_version','')).split('.')[0]!='15':continue
+            port=int(row.get('adb_port',0))
+            if 0<port<65536:candidates[f'127.0.0.1:{port}']=str(row.get('index','?'))
+    except (OSError,ValueError,subprocess.TimeoutExpired) as e:errors.append(str(e))
+    if not candidates:
+        errors=[]
+        result=run([ADB,'devices'])
+        if result.returncode:raise RuntimeError('Unable to enumerate ADB devices: '+result.stderr.strip())
+        for line in result.stdout.splitlines():
+            parts=line.split()
+            if len(parts)==2 and parts[1]=='device' and re.fullmatch(r'127\.0\.0\.1:\d+',parts[0]):
+                candidates[parts[0]]='?'
+    matches=[]
+    for serial,index in candidates.items():
+        try:
+            run([ADB,'connect',serial])
+            result=run([ADB,'-s',serial,'shell','pidof',package_name],timeout=4)
+            if result.returncode==0 and re.fullmatch(r'\d+(?:\s+\d+)*',result.stdout.strip()):matches.append((serial,index))
+            elif result.returncode not in (0,1) or result.stderr.strip():errors.append(serial+': '+result.stderr.strip())
+        except (OSError,subprocess.TimeoutExpired) as e:errors.append(serial+': '+str(e))
+    if len(matches)>1:raise RuntimeError('Multiple MuMu instances are running the game: '+', '.join(s for s,i in matches)+'. Close the game in all but one instance.')
+    if errors and matches:raise RuntimeError('Could not rule out another active instance: '+'; '.join(errors))
+    if not matches:raise RuntimeError('No running MuMu 15 instance has the game open. Start MuMu and open '+package_name+'. '+ '; '.join(errors))
+    SERIAL,INSTANCE_INDEX=matches[0]
+    return SERIAL
+
+def adb(*args,timeout=20,check=True):
+    if SERIAL is None:raise RuntimeError('No target instance selected')
+    try:p=run([ADB,'-s',SERIAL,*args],timeout)
+    except subprocess.TimeoutExpired:raise RuntimeError('ADB operation timed out') from None
+    if check and p.returncode:raise RuntimeError(p.stderr.strip() or p.stdout.strip())
+    return p.stdout
+
+def su_command(command):
+    if SERIAL is None:raise RuntimeError('No target instance selected')
+    # ADB joins shell arguments: quote the entire su payload for the outer shell.
+    return [str(ADB),'-s',SERIAL,'shell','-T','su -c '+shlex.quote(command)]
+
+def privileged(*args,timeout=20,check=True):
+    command=shlex.join(str(a) for a in args)
+    return su_script(command,timeout=timeout,check=check)
+
+def su_script(command,timeout=20,check=True):
+    try:p=run(su_command(command),timeout)
+    except subprocess.TimeoutExpired:raise RuntimeError('Magisk su timed out; allow Shell in Magisk superuser settings') from None
+    if check and p.returncode:raise RuntimeError('Magisk su command failed: '+(p.stderr.strip() or p.stdout.strip()))
+    return p.stdout
+
+def verify_root():
+    try:
+        if privileged('id','-u',timeout=15).strip()!='0':raise RuntimeError('su did not return UID 0')
+    except (OSError,RuntimeError) as e:
+        raise RuntimeError('Magisk root unavailable. Enable Magisk and grant superuser access to Shell, then retry. '+str(e)) from e
+
+def privileged_bytes(*args,input=None,timeout=3):
+    p=subprocess.run(su_command(shlex.join(str(a) for a in args)),input=input,
+                     capture_output=True,timeout=timeout,creationflags=subprocess.CREATE_NO_WINDOW)
+    if p.returncode:raise RuntimeError('Privileged binary I/O failed: '+p.stderr.decode('utf-8',errors='replace'))
+    return p.stdout
+
+def stage_helper(local,state):
+    directory=state['directory'];binary=state['binary'];stage=state['stage']
+    adb('push',str(local),stage)
+    adb('shell','chmod','644',stage)
+    su_script(' && '.join([shlex.join(['mkdir','-m','700',directory]),
+                           shlex.join(['cp',stage,binary]),
+                           shlex.join(['chmod','700',binary]),
+                           shlex.join(['rm','-f','--',stage])]))
+
+def clean_owned(state):
+    if state.get('serial') != SERIAL:
+        raise RuntimeError('Recovery ledger belongs to a different or unknown instance')
+    directory=state.get('directory','')
+    if not re.fullmatch(r'/data/local/tmp/czn-session-[0-9a-f]{24}',directory):
+        raise RuntimeError('Refusing cleanup of unexpected directory')
+    binary=state.get('binary','')
+    if not re.fullmatch(re.escape(directory)+r'/cx-[0-9a-f]{12}',binary):
+        raise RuntimeError('Refusing cleanup of unexpected binary')
+    pid=state.get('pid')
+    if pid is None:
+        candidates=privileged('pidof',binary.rsplit('/',1)[1],check=False).split()
+        if len(candidates)==1 and candidates[0].isdigit():pid=int(candidates[0])
+    if pid:
+        if not isinstance(pid,int) or pid<2:raise RuntimeError('Invalid runtime PID')
+        actual=privileged('readlink',f'/proc/{pid}/exe',check=False).strip()
+        if actual==binary:
+            # A matching executable in a unique owned directory prevents killing
+            # an unrelated process if an old PID has been recycled.
+            privileged('kill','-TERM',str(pid))
+    port=state.get('port')
+    if isinstance(port,int) and 1024<=port<=65535:
+        if not re.fullmatch(r'czn-[0-9a-f]{32}',state.get('socket','')):
+            raise RuntimeError('Invalid owned socket name')
+        forwards=adb('forward','--list')
+        expected=f'{SERIAL} tcp:{port} localabstract:{state["socket"]}'
+        if expected in forwards:adb('forward','--remove',f'tcp:{port}')
+    stage=state.get('stage')
+    if stage:
+        if not re.fullmatch(r'/data/local/tmp/czn-stage-[0-9a-f]{24}',stage):raise RuntimeError('Invalid staging path')
+        privileged('rm','-f','--',stage)
+    privileged('rm','-rf','--',directory)
+    if su_script(f'if test -e {shlex.quote(directory)}; then echo PRESENT; fi').strip():
+        raise RuntimeError('Runtime files could not be removed')
+
