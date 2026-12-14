@@ -7,24 +7,86 @@ from runtime_session import adb,verify_root,privileged,privileged_bytes,clean_ow
 PACKAGE='com.smilegate.chaoszero.stove.google'
 LIB_HASH='0cff265f29c4f3e4be25ae8408602bb632a98e90bba77c158ef6d8c0f726c168'
 NATIVE_STATE=ROOT/'runtime-native-state.json'
+LOG_PATH=ROOT/'evidence/native-controller.jsonl'
+LOG_BACKUP_PATH=ROOT/'evidence/native-controller.prev.jsonl'
+LOG_MAX_BYTES=1024*1024
+
+def parse_proc_stat(stat_text):
+    if not stat_text or ') ' not in stat_text:return None
+    fields=stat_text.rsplit(') ',1)[1].split()
+    if len(fields)<20:return None
+    try:ppid=int(fields[1])
+    except ValueError:return None
+    return ppid,fields[19]
+
+def parse_proc_probe(output,expected_start_time):
+    text=(output or '').strip()
+    if not text:return 'ambiguous',False
+    if text=='GONE':return 'gone',None
+    if '===' not in text:return 'ambiguous',False
+    adj_part,stat_part=text.split('===',1)
+    parsed=parse_proc_stat(stat_part.strip())
+    if parsed is None:return 'ambiguous',False
+    if parsed[1]!=expected_start_time:return 'restarted',None
+    try:adj=int(adj_part.strip())
+    except ValueError:return 'ambiguous',False
+    return ('foreground',True) if adj==0 else ('background',False)
 
 class Controller:
     backend='external'
     def __init__(self):
         self.serial=None;self.process=None;self.owned=None;self.lock=None;self.responses=queue.Queue();self.last_status=None
+        self.pid=None;self.start_time=None;self.last_query=None;self._fault_recorded=False;self.log=None
         (ROOT/'evidence').mkdir(exist_ok=True)
-        self.log=(ROOT/'evidence/native-controller.jsonl').open('a',encoding='utf-8')
+        self._open_log()
         self.lock=(ROOT/'controller.lock').open('a+b');self.lock.seek(0);self.lock.write(b'0');self.lock.flush();self.lock.seek(0)
         try:msvcrt.locking(self.lock.fileno(),msvcrt.LK_NBLCK,1)
         except OSError:raise RuntimeError('Another speed controller is already running')
         try:self.connect()
         except Exception:self.close();raise
 
+    def _rotate_log_if_needed(self):
+        if LOG_PATH.exists() and LOG_PATH.stat().st_size>=LOG_MAX_BYTES:
+            if self.log and not self.log.closed:
+                self.log.close();self.log=None
+            LOG_PATH.replace(LOG_BACKUP_PATH)
+
+    def _open_log(self):
+        self._rotate_log_if_needed()
+        self.log=LOG_PATH.open('a',encoding='utf-8')
+
     def record(self,event,data):
+        if not self.log or self.log.closed:return
         self.log.write(json.dumps({'time':time.time(),'event':event,'data':data},ensure_ascii=False)+'\n');self.log.flush()
+        if LOG_PATH.exists() and LOG_PATH.stat().st_size>=LOG_MAX_BYTES:
+            self._open_log()
+
+    def record_fault(self,reason,detail=''):
+        if self._fault_recorded:return
+        self._fault_recorded=True
+        self.record('fault',{'reason':reason,'detail':str(detail),'pid':self.pid,'serial':self.serial,'last_query':self.last_query})
 
     def save(self):
         temp=NATIVE_STATE.with_suffix('.tmp');temp.write_text(json.dumps(self.owned),encoding='utf-8');temp.replace(NATIVE_STATE)
+
+    def resolve_game_process(self):
+        pids_raw=adb('shell','pidof',PACKAGE,timeout=4,check=False).strip()
+        pids=[int(token) for token in pids_raw.split() if token.isdigit() and int(token)>1]
+        if not pids:raise RuntimeError('Open the game in selected MuMu instance first')
+        pid_set=set(pids)
+        stats={}
+        for pid in pids:
+            parsed=parse_proc_stat(privileged('cat',f'/proc/{pid}/stat',check=False))
+            if parsed:stats[pid]=parsed
+        roots=[pid for pid,(ppid,_) in stats.items() if ppid not in pid_set] or list(stats.keys())
+        loaded=[]
+        for pid in roots:
+            maps=privileged('cat',f'/proc/{pid}/maps',check=False)
+            line=next((l for l in maps.splitlines() if '/libssr.so' in l and l.split()[2]=='00000000'),None)
+            if line:loaded.append((pid,stats[pid][1],maps,line))
+        if not loaded:raise RuntimeError('Engine not loaded yet')
+        if len(loaded)>1:raise RuntimeError('Multiple game main processes detected; restart the game and retry')
+        return loaded[0]
 
     def connect(self):
         self.serial=transport.detect_target_instance(PACKAGE)
@@ -39,13 +101,7 @@ class Controller:
         package=adb('shell','dumpsys','package',PACKAGE)
         version=re.search(r'versionName=([^\s]+)',package)
         self.game_version=version.group(1) if version else 'unknown'
-        activity=adb('shell','dumpsys','activity','activities')
-        match=re.search(r'app=ProcessRecord\{\S+ (\d+):'+re.escape(PACKAGE)+r'/',activity)
-        if not match:raise RuntimeError('Open the game in selected MuMu instance first')
-        self.pid=int(match.group(1));self.start_time=privileged('cat',f'/proc/{self.pid}/stat').rsplit(') ',1)[1].split()[19]
-        maps=privileged('cat',f'/proc/{self.pid}/maps')
-        line=next((l for l in maps.splitlines() if '/libssr.so' in l and l.split()[2]=='00000000'),None)
-        if not line:raise RuntimeError('Engine not loaded yet')
+        self.pid,self.start_time,maps,line=self.resolve_game_process()
         self.base=line.split('-')[0]
         engine_hash=privileged('sha256sum',line.split()[-1]).split()[0].lower()
         self.record('compatibility',{'game_version':self.game_version,'engine_sha256':engine_hash,'supported':engine_hash==LIB_HASH})
@@ -70,11 +126,13 @@ class Controller:
     def response(self):
         try:line=self.responses.get(timeout=5)
         except queue.Empty:
+            self.record_fault('helper_timeout','Helper response timed out')
             self.emergency_restore()
             raise RuntimeError('Helper timeout; recovery attempted') from None
         if line is None:
-            self.emergency_restore()
             detail=self.process.stderr.read() if self.process.poll() is not None else ''
+            self.record_fault('helper_exited',detail)
+            self.emergency_restore()
             raise RuntimeError('External helper exited: '+detail)
         result=json.loads(line)
         if 'schedulers' in result:self.last_status=result
@@ -104,14 +162,32 @@ class Controller:
 
     def request(self,command):
         try:self.process.stdin.write(command+'\n');self.process.stdin.flush()
-        except (BrokenPipeError,OSError):
+        except (BrokenPipeError,OSError) as e:
+            self.record_fault('helper_disconnected',str(e))
             self.emergency_restore()
             raise RuntimeError('External helper disconnected; recovery attempted') from None
         return self.response()
 
+    def probe_foreground(self):
+        probe_cmd=f'if [ -r /proc/{self.pid}/stat ] && [ -r /proc/{self.pid}/oom_score_adj ]; then cat /proc/{self.pid}/oom_score_adj; echo ===; cat /proc/{self.pid}/stat; else echo GONE; fi'
+        started_at=time.time()
+        try:
+            output=adb('shell',probe_cmd,timeout=4)
+        except Exception as e:
+            ended_at=time.time()
+            self.last_query={'command':'procfs_foreground_probe','started_at':started_at,'ended_at':ended_at,'duration_ms':round((ended_at-started_at)*1000,1),'status':'error','detail':str(e)}
+            self.record_fault('probe_error',str(e))
+            raise
+        ended_at=time.time()
+        status,active=parse_proc_probe(output,self.start_time)
+        self.last_query={'command':'procfs_foreground_probe','started_at':started_at,'ended_at':ended_at,'duration_ms':round((ended_at-started_at)*1000,1),'status':status,'detail':'' if active is not None else output.strip()[:160]}
+        if status in ('gone','restarted'):
+            self.record_fault('game_process_'+status,f'pid={self.pid}')
+            raise RuntimeError('Game process exited or restarted; external control stopped')
+        return bool(active)
+
     def heartbeat(self):
-        activity=adb('shell','dumpsys','activity','activities',timeout=4)
-        active=any(PACKAGE in line for line in activity.splitlines() if 'topResumedActivity=' in line)
+        active=self.probe_foreground()
         return self.request('H '+str(int(active)))
 
     def factor(self,value):
@@ -137,7 +213,8 @@ class Controller:
             if self.lock:
                 with contextlib.suppress(Exception):self.lock.seek(0);msvcrt.locking(self.lock.fileno(),msvcrt.LK_UNLCK,1)
                 self.lock.close()
-            self.log.close()
+            if self.log and not self.log.closed:
+                self.log.close()
 
 def main():
     from gui import gui,exercise

@@ -62,6 +62,8 @@ def gui(c):
     window.geometry(f'640x480+{max(0, x)}+{max(0, y)}')
 
     current_factor = 1.0
+    disconnected = False
+    POLL_INTERVAL_MS = 1000
 
     # --- Header Section ---
     header = ctk.CTkFrame(window, fg_color='transparent')
@@ -185,14 +187,31 @@ def gui(c):
                     text_color=TEXT_PRIMARY,
                 )
 
+    def mark_disconnected(reason, exc):
+        nonlocal disconnected
+        if disconnected:
+            return
+        disconnected = True
+        if hasattr(c, 'record_fault'):
+            c.record_fault(reason, str(exc))
+        for btn in buttons.values():
+            btn.configure(state='disabled')
+        scene_badge.configure(text='● 连接异常，已停止控制', text_color=ERR_COLOR)
+        error_label.configure(
+            text=f'{exc}（已停止自动查询并保留现场日志，请关闭控制台后重试）',
+            text_color=ERR_COLOR,
+        )
+
     def setfactor(v):
         nonlocal current_factor
+        if disconnected:
+            return
         try:
             c.factor(v)
             current_factor = float(v)
             refresh_button_styles(current_factor)
         except Exception as e:
-            error_label.configure(text=f'操作失败：{e}', text_color=ERR_COLOR)
+            mark_disconnected('factor_error', e)
 
     presets = [
         (1, '恢复原速 (1.0×)', 'Alt + 1'),
@@ -240,8 +259,12 @@ def gui(c):
     ).pack(anchor='w', pady=(3, 0))
 
     def hotkey_poll():
+        if disconnected:
+            return
         for value in hotkeys.poll():
             setfactor(value)
+            if disconnected:
+                return
         window.after(50, hotkey_poll)
 
     window.after(50, hotkey_poll)
@@ -291,10 +314,9 @@ def gui(c):
                 c.record('state', s)
                 last_state = key
         except Exception as e:
-            scene_badge.configure(text='● 连接异常，已停止控制', text_color=ERR_COLOR)
-            error_label.configure(text=str(e), text_color=ERR_COLOR)
+            mark_disconnected('poll_error', e)
             return
-        window.after(500, poll)
+        window.after(POLL_INTERVAL_MS, poll)
 
     window.after(100, poll)
     try:

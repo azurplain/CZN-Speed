@@ -1,6 +1,8 @@
-import json,unittest
+import json,tempfile,unittest
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
+import controller_native as cn
 import runtime_session as r
 class DetectionTests(unittest.TestCase):
  def simulate(self,ports,games,fallback=False):
@@ -61,5 +63,83 @@ class SuTests(unittest.TestCase):
    self.assertEqual(r.privileged_bytes('cat',input=b'\x00\xff'),b'\x00\xff')
    self.assertEqual(mock.call_args.kwargs['input'],b'\x00\xff')
    self.assertIn('su -c cat',mock.call_args.args[0])
+class NativeControllerProbeTests(unittest.TestCase):
+ STAT_40744='40744 (ro.stove.google) S 37482 37482 1 0 -1 4194624 1 1 1 1 1 1 1 1 10 -10 96 0 369303 0 0'
+ STAT_41046='41046 (ro.stove.google) S 40744 37482 1 0 -1 4194624 1 1 1 1 1 1 1 1 10 -10 96 0 369400 0 0'
+ def _bare_controller(self,log_path):
+  c=object.__new__(cn.Controller)
+  c.serial='127.0.0.1:16384';c.pid=40744;c.start_time='369303'
+  c.last_query=None;c._fault_recorded=False;c.log=log_path.open('a',encoding='utf-8')
+  return c
+ def test_parse_proc_stat(self):
+  self.assertEqual(cn.parse_proc_stat(self.STAT_40744),(37482,'369303'))
+  self.assertEqual(cn.parse_proc_stat('10 (weird ) name) S 9 1 1 0 -1 0 0 0 0 0 0 0 0 0 0 0 1 0 777 0'),(9,'777'))
+  self.assertIsNone(cn.parse_proc_stat('malformed'))
+ def test_parse_proc_probe(self):
+  self.assertEqual(cn.parse_proc_probe('0\n===\n'+self.STAT_40744,'369303'),('foreground',True))
+  self.assertEqual(cn.parse_proc_probe('700\n===\n'+self.STAT_40744,'369303'),('background',False))
+  self.assertEqual(cn.parse_proc_probe('GONE\n','369303'),('gone',None))
+  self.assertEqual(cn.parse_proc_probe('0\n===\n'+self.STAT_41046,'369303'),('restarted',None))
+  self.assertEqual(cn.parse_proc_probe('bad\n===\n'+self.STAT_40744,'369303'),('ambiguous',False))
+  self.assertEqual(cn.parse_proc_probe('','369303'),('ambiguous',False))
+ def test_resolve_game_process_filters_child(self):
+  maps='7584000000-7584001000 r--p 00000000 fd:00 1 /data/app/x/lib/arm64/libssr.so\n'
+  def fake_priv(*args,check=True):
+   if args==('cat','/proc/40744/stat'):return self.STAT_40744
+   if args==('cat','/proc/41046/stat'):return self.STAT_41046
+   if args[0]=='cat' and args[1].endswith('/maps'):return maps
+   return ''
+  with patch.object(cn,'adb',return_value='40744 41046\n') as mock_adb,patch.object(cn,'privileged',side_effect=fake_priv):
+   c=object.__new__(cn.Controller)
+   pid,start_time,_,line=c.resolve_game_process()
+  self.assertEqual((pid,start_time),(40744,'369303'))
+  self.assertIn('/libssr.so',line)
+  mock_adb.assert_called_once_with('shell','pidof',cn.PACKAGE,timeout=4,check=False)
+ def test_heartbeat_ambiguous_pauses_and_faults_logged(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   lp=Path(tmp)/'log.jsonl';bp=Path(tmp)/'log.prev.jsonl'
+   with patch.object(cn,'LOG_PATH',lp),patch.object(cn,'LOG_BACKUP_PATH',bp):
+    c=self._bare_controller(lp)
+    try:
+     with patch.object(cn,'adb',return_value='unexpected'),patch.object(c,'request',return_value={'foreground':False}) as req:
+      c.heartbeat()
+      req.assert_called_once_with('H 0')
+     self.assertEqual(c.last_query['status'],'ambiguous')
+     with patch.object(cn,'adb',return_value='GONE'):
+      with self.assertRaisesRegex(RuntimeError,'exited or restarted'):c.heartbeat()
+     events=[json.loads(line) for line in lp.read_text(encoding='utf-8').splitlines()]
+     self.assertEqual(events[-1]['event'],'fault')
+     self.assertEqual(events[-1]['data']['reason'],'game_process_gone')
+     self.assertEqual(events[-1]['data']['last_query']['status'],'gone')
+    finally:
+     c.log.close()
+ def test_heartbeat_adb_error_records_fault(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   lp=Path(tmp)/'log.jsonl';bp=Path(tmp)/'log.prev.jsonl'
+   with patch.object(cn,'LOG_PATH',lp),patch.object(cn,'LOG_BACKUP_PATH',bp):
+    c=self._bare_controller(lp)
+    try:
+     with patch.object(cn,'adb',side_effect=RuntimeError('ADB operation timed out')):
+      with self.assertRaisesRegex(RuntimeError,'timed out'):c.heartbeat()
+     events=[json.loads(line) for line in lp.read_text(encoding='utf-8').splitlines()]
+     self.assertEqual(events[-1]['event'],'fault')
+     self.assertEqual(events[-1]['data']['reason'],'probe_error')
+     self.assertEqual(events[-1]['data']['last_query']['status'],'error')
+    finally:
+     c.log.close()
+ def test_log_rotation(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   lp=Path(tmp)/'log.jsonl';bp=Path(tmp)/'log.prev.jsonl'
+   with patch.object(cn,'LOG_PATH',lp),patch.object(cn,'LOG_BACKUP_PATH',bp),patch.object(cn,'LOG_MAX_BYTES',80):
+    c=object.__new__(cn.Controller);c.log=None;c._open_log()
+    try:
+     c.record('a',{'msg':'x'*100})
+     c.record('b',{'msg':'y'})
+    finally:
+     c.log.close()
+   self.assertTrue(bp.exists())
+   self.assertTrue(lp.exists())
+   self.assertIn('"event": "a"',bp.read_text(encoding='utf-8'))
+   self.assertIn('"event": "b"',lp.read_text(encoding='utf-8'))
 if __name__=='__main__':unittest.main()
 
