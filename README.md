@@ -12,10 +12,12 @@
 - **全场景流速叠加**：支持战斗、剧情对话、随机事件演出及 UI 过渡动画加速；倍率直接叠加在游戏当前流速之上（例如游戏内置 `2.0×` 叠加额外 `1.5×` = 实际 `3.0×`）。
 - **CustomTkinter 暗色控制台**：实时显示当前实例编号、ADB 端口、场景激活状态与已调整的调度器数量，并提供当前档位高亮反馈；支持双击 `.bat` 或桌面快捷方式一键启动。
 - **系统级全局热键**：支持 `Alt + 1`（`1.0×`）、`Alt + 2`（`1.5×`）、`Alt + 3`（`2.0×`），无需切出模拟器窗口即可随时升降速。
-- **自动状态卫生保护**：
-  - 切出游戏窗口（进入后台）自动暂停叠加并恢复游戏原始速度。
+- **自动状态卫生与稳定性保护**：
+  - 采用纯内核 `procfs`（`/proc/<pid>/oom_score_adj` + `/proc/<pid>/stat`）以 `1000ms` 间隔检测前后台与进程存活状态，**不调用 `dumpsys activity activities`**，避免高频触发 MuMu Android 15 `system_server` 窗口可见性计算空指针崩溃，且不产生额外 `su` 调用痕迹。
+  - 切出游戏窗口（进入后台）或无法确认前台状态时，自动暂停叠加并恢复游戏原始速度。
+  - 断连或游戏进程退出/重启时立即停止自动轮询、注销热键响应并禁用按钮，同时将最近一次查询起止时间、状态与退出原因写入自动轮转的本地日志（`evidence/native-controller.jsonl`，单文件上限 `1 MiB`）。
   - 关闭控制台窗口自动恢复所有调度器基线倍率，并彻底删除 `/data/local/tmp/czn-session-*` 临时目录。
-  - 每次启动前校验 `libssr.so` SHA-256 哈希与进程启动时间（`/proc/{pid}/stat`），防止游戏版本更新后误写内存。
+  - 每次启动前过滤游戏子进程并校验主进程 `libssr.so` SHA-256 哈希与进程启动时间，防止游戏版本更新后误写内存。
 
 ---
 
@@ -66,10 +68,10 @@ CZN-Speed/
 ├── 启动倍速控制台.bat                  # 双击直接启动入口（无黑框，自带目录定位）
 ├── 创建桌面快捷方式.ps1              # 一键生成桌面快捷方式（不受运行位置限制）
 ├── Start-Speed.ps1                     # 自动检测/安装依赖并启动 Python GUI
-├── controller_native.py                # 核心控制器：实例发现、哈希校验、su -c 会话管理与异常恢复
+├── controller_native.py                # 核心控制器：实例发现、procfs 前后台探测、哈希校验、su -c 会话管理与故障记录
 ├── runtime_session.py                  # ADB 多开端口自动识别、Magisk su 命令封装与临时目录清理
-├── gui.py                              # CustomTkinter 暗色控制台界面与 Win32 全局热键监听
-├── test_refactor.py                    # 模拟器端口发现与会话清理单元测试
+├── gui.py                              # CustomTkinter 暗色控制台界面、断连保护与 Win32 全局热键监听
+├── test_refactor.py                    # 端口发现、procfs 探测、日志轮转与会话清理单元测试
 ├── requirements.txt                    # Python 依赖声明（customtkinter）
 └── tools/
     ├── native-clock                    # Android 端外部时钟读写辅助程序
@@ -82,3 +84,17 @@ CZN-Speed/
 
 - **服务端时间校验边界**：底层黑名单隔离仅作用于客户端本地环境，无法改变服务器时钟。为降低单局最短耗时与发包频率异常风险，建议日常刷本优先使用 `1.5×` 档位，在高难榜单、抽卡或战斗结算前按 `Alt + 1` 切回原速。
 - **游戏版本更新适配**：当游戏大版本更新导致核心引擎 `libssr.so` 发生变动时，程序会主动拒绝启动并提示新的 SHA-256 摘要，需重新验证偏移后再更新 `LIB_HASH`。
+
+---
+
+## 更新日志
+
+### v3.3 (2026-12-14)
+- **稳定性修复**：彻底移除 `connect()` 与 `heartbeat()` 中的 `dumpsys activity activities` 轮询，改用普通 `adb shell` 读取 `/proc/<pid>/oom_score_adj` 与 `/proc/<pid>/stat`，规避 MuMu 15（Android 15）`system_server` 在 `dumpActivitiesLocked -> TaskUtils.shouldIgnoreDesktopHomeOcclusion` 路径上的空指针崩溃风险。
+- **进程定位优化**：通过 `pidof` 与 `/proc/<pid>/stat` 自动排除游戏 `fork` 出的同包名子进程，精准绑定加载 `libssr.so` 的主进程。
+- **断连保护与故障留痕**：心跳间隔调整为 `1000ms`；断连或游戏进程退出/重启时立即停止轮询与热键操作、禁用控制按钮，并记录最近一次探测起止时间、状态与原因；新增 `evidence/native-controller.jsonl` 1 MiB 自动轮转（保留 1 份 `.prev.jsonl`）。
+- **测试增强**：新增 6 项单元测试（总计 18 项），覆盖 `procfs` 解析、子进程过滤、异常保守降级、故障记录与日志轮转。
+
+### v3.2
+- 升级 CustomTkinter 暗色主题控制台界面，支持实时状态显示、档位高亮与 Win32 全局热键。
+- 完善 Magisk `su` 授权文档与一键桌面快捷方式生成脚本。
