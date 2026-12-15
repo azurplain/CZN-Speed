@@ -1,5 +1,5 @@
 """External-process clock controller. Does not start Frida or inject a library."""
-import argparse,contextlib,hashlib,json,msvcrt,queue,re,secrets,struct,subprocess,threading,time
+import argparse,contextlib,hashlib,json,math,msvcrt,queue,re,secrets,struct,subprocess,threading,time
 from pathlib import Path
 import runtime_session as transport
 from runtime_session import adb,verify_root,privileged,privileged_bytes,clean_owned,ROOT,ADB,STATE
@@ -10,6 +10,15 @@ NATIVE_STATE=ROOT/'runtime-native-state.json'
 LOG_PATH=ROOT/'evidence/native-controller.jsonl'
 LOG_BACKUP_PATH=ROOT/'evidence/native-controller.prev.jsonl'
 LOG_MAX_BYTES=1024*1024
+MIN_FACTOR=1.0
+MAX_FACTOR=10.0
+
+def validate_factor(value):
+    try:val=float(value)
+    except (TypeError,ValueError):raise ValueError('Unsupported multiplier') from None
+    if not math.isfinite(val) or val<MIN_FACTOR or val>MAX_FACTOR:
+        raise ValueError(f'Unsupported multiplier: expected {MIN_FACTOR:g}..{MAX_FACTOR:g}')
+    return val
 
 def parse_proc_stat(stat_text):
     if not stat_text or ') ' not in stat_text:return None
@@ -191,8 +200,8 @@ class Controller:
         return self.request('H '+str(int(active)))
 
     def factor(self,value):
-        if value not in [1,1.5,2]:raise ValueError('Unsupported multiplier')
-        result=self.request('F '+str(value));self.record('factor',result);return result
+        val=validate_factor(value)
+        result=self.request(f'F {val:g}');self.record('factor',result);return result
 
     def close(self):
         try:
@@ -218,7 +227,7 @@ class Controller:
 
 def main():
     from gui import gui,exercise
-    parser=argparse.ArgumentParser();parser.add_argument('--test',type=float,choices=[1,1.5,2]);parser.add_argument('--seconds',type=float,default=8)
+    parser=argparse.ArgumentParser();parser.add_argument('--test',type=validate_factor);parser.add_argument('--seconds',type=float,default=8)
     args=parser.parse_args();c=Controller()
     try:
         if args.test is None:gui(c)

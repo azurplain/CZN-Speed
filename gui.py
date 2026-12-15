@@ -50,16 +50,16 @@ def gui(c):
     ERR_COLOR = '#EF4444'
 
     window = ctk.CTk()
-    window.title('CZN-Speed · 卡厄思外部倍速控制台 v3.3')
-    window.geometry('640x480')
+    window.title('CZN-Speed · 卡厄思外部倍速控制台 v3.4')
+    window.geometry('680x550')
     window.resizable(False, False)
     window.configure(fg_color=BG_ROOT)
 
     # Center window on primary screen
     window.update_idletasks()
-    x = (window.winfo_screenwidth() - 640) // 2
-    y = (window.winfo_screenheight() - 480) // 2
-    window.geometry(f'640x480+{max(0, x)}+{max(0, y)}')
+    x = (window.winfo_screenwidth() - 680) // 2
+    y = (window.winfo_screenheight() - 550) // 2
+    window.geometry(f'680x550+{max(0, x)}+{max(0, y)}')
 
     current_factor = 1.0
     disconnected = False
@@ -156,18 +156,33 @@ def gui(c):
 
     ctk.CTkLabel(
         ctrl_card,
-        text='快捷倍率切换（支持局内全局热键，无需切出模拟器）',
+        text='快捷倍率切换（支持局内全局热键，最高额外 10.0×）',
         font=('Microsoft YaHei UI', 12, 'bold'),
         text_color=TEXT_SECONDARY,
     ).pack(anchor='w', padx=18, pady=(12, 10))
 
     btn_row = ctk.CTkFrame(ctrl_card, fg_color='transparent')
-    btn_row.pack(fill='x', padx=18, pady=(0, 16))
-    btn_row.grid_columnconfigure((0, 1, 2), weight=1, uniform='col')
+    btn_row.pack(fill='x', padx=18, pady=(0, 12))
+    btn_row.grid_columnconfigure((0, 1, 2, 3, 4), weight=1, uniform='col')
 
     buttons = {}
+    slider_row = ctk.CTkFrame(ctrl_card, fg_color='transparent')
+    slider_row.pack(fill='x', padx=18, pady=(0, 14))
+
+    slider_val_label = ctk.CTkLabel(
+        slider_row,
+        text='精细滑块：1.0×',
+        font=('Microsoft YaHei UI', 12, 'bold'),
+        text_color=TEXT_SECONDARY,
+        width=110,
+        anchor='w',
+    )
+    slider_val_label.pack(side='left')
+
+    slider_syncing = False
 
     def refresh_button_styles(active_val):
+        nonlocal slider_syncing
         for val, btn in buttons.items():
             is_selected = abs(val - active_val) < 1e-4
             if is_selected:
@@ -186,6 +201,12 @@ def gui(c):
                     border_width=1,
                     text_color=TEXT_PRIMARY,
                 )
+        slider_val_label.configure(text=f'精细滑块：{active_val:g}×')
+        slider_syncing = True
+        try:
+            factor_slider.set(max(1.0, min(10.0, float(active_val))))
+        finally:
+            slider_syncing = False
 
     def mark_disconnected(reason, exc):
         nonlocal disconnected
@@ -196,6 +217,7 @@ def gui(c):
             c.record_fault(reason, str(exc))
         for btn in buttons.values():
             btn.configure(state='disabled')
+        factor_slider.configure(state='disabled')
         scene_badge.configure(text='● 连接异常，已停止控制', text_color=ERR_COLOR)
         error_label.configure(
             text=f'{exc}（已停止自动查询并保留现场日志，请关闭控制台后重试）',
@@ -206,6 +228,7 @@ def gui(c):
         nonlocal current_factor
         if disconnected:
             return
+        v = round(float(v) * 2) / 2
         try:
             c.factor(v)
             current_factor = float(v)
@@ -213,22 +236,44 @@ def gui(c):
         except Exception as e:
             mark_disconnected('factor_error', e)
 
+    def on_slider_change(val):
+        if slider_syncing or disconnected:
+            return
+        snapped = round(float(val) * 2) / 2
+        slider_val_label.configure(text=f'精细滑块：{snapped:g}×')
+        if abs(snapped - current_factor) >= 0.49:
+            setfactor(snapped)
+
+    factor_slider = ctk.CTkSlider(
+        slider_row,
+        from_=1.0,
+        to=10.0,
+        number_of_steps=18,
+        command=on_slider_change,
+        progress_color=ACCENT_ACTIVE,
+        button_color=ACCENT_PRIMARY,
+        button_hover_color=ACCENT_HOVER,
+    )
+    factor_slider.pack(side='left', fill='x', expand=True, padx=(8, 0))
+
     presets = [
-        (1, '恢复原速 (1.0×)', 'Alt + 1'),
-        (1.5, '额外 1.5×', 'Alt + 2'),
-        (2, '额外 2.0×', 'Alt + 3'),
+        (1, '原速 1.0×', 'Alt+1'),
+        (1.5, '额外 1.5×', 'Alt+2'),
+        (2, '额外 2.0×', 'Alt+3'),
+        (5, '额外 5.0×', 'Alt+4'),
+        (10, '最高 10×', 'Alt+5'),
     ]
 
     for idx, (val, title_txt, key_hint) in enumerate(presets):
         btn = ctk.CTkButton(
             btn_row,
             text=f'{title_txt}\n[{key_hint}]',
-            font=('Microsoft YaHei UI', 13, 'bold'),
-            height=58,
+            font=('Microsoft YaHei UI', 12, 'bold'),
+            height=54,
             corner_radius=10,
             command=lambda v=val: setfactor(v),
         )
-        btn.grid(row=0, column=idx, padx=(0 if idx == 0 else 6, 0 if idx == 2 else 6), sticky='ew')
+        btn.grid(row=0, column=idx, padx=(0 if idx == 0 else 4, 0 if idx == len(presets) - 1 else 4), sticky='ew')
         buttons[val] = btn
 
     refresh_button_styles(1.0)
@@ -238,7 +283,7 @@ def gui(c):
     footer.pack(fill='x', padx=24, pady=(0, 12))
 
     hotkeys = GlobalHotkeys()
-    hotkey_msg = '全局热键已就绪：Alt+1 原速  ·  Alt+2 1.5×  ·  Alt+3 2.0×'
+    hotkey_msg = '全局热键：Alt+1 原速 · Alt+2 1.5× · Alt+3 2× · Alt+4 5× · Alt+5 10×'
     hotkey_color = '#34D399'
     if hotkeys.errors:
         hotkey_msg = '热键注册异常：' + ', '.join(hotkeys.errors)
@@ -370,7 +415,13 @@ class GlobalHotkeys:
         self.api.PeekMessageW.restype = wintypes.BOOL
         self.bindings = {}
         self.errors = []
-        for ident, key, value in [(0x4351, 0x31, 1), (0x4352, 0x32, 1.5), (0x4353, 0x33, 2)]:
+        for ident, key, value in [
+            (0x4351, 0x31, 1),
+            (0x4352, 0x32, 1.5),
+            (0x4353, 0x33, 2),
+            (0x4354, 0x34, 5),
+            (0x4355, 0x35, 10),
+        ]:
             if self.api.RegisterHotKey(None, ident, 0x0001 | 0x4000, key):
                 self.bindings[ident] = value
             else:

@@ -141,5 +141,15 @@ class NativeControllerProbeTests(unittest.TestCase):
    self.assertTrue(lp.exists())
    self.assertIn('"event": "a"',bp.read_text(encoding='utf-8'))
    self.assertIn('"event": "b"',lp.read_text(encoding='utf-8'))
+ def test_validate_factor_range(self):
+  for ok in (1,1.0,1.5,2,5,7.5,10,'10.0'):
+   self.assertEqual(cn.validate_factor(ok),float(ok))
+  for bad in (0,0.5,-1,10.5,float('nan'),float('inf'),'bad',None):
+   with self.assertRaises(ValueError):cn.validate_factor(bad)
+ def test_helper_checksum_matches(self):
+  import hashlib
+  local=cn.ROOT/'tools/native-clock'
+  expected=(cn.ROOT/'tools/native-clock.sha256').read_text(encoding='ascii').strip()
+  self.assertEqual(hashlib.sha256(local.read_bytes()).hexdigest(),expected)
 if __name__=='__main__':unittest.main()
 
