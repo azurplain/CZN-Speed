@@ -1,0 +1,160 @@
+#define _GNU_SOURCE
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <fcntl.h>
+#include <poll.h>
+#include <signal.h>
+#include <time.h>
+#include <math.h>
+#include <sys/uio.h>
+#include <sys/syscall.h>
+
+/* External process_vm access only: no ptrace, remote thread or injected code.
+ * Version 1.0.885; host additionally verifies the complete libssr SHA-256. */
+typedef uint64_t U;
+typedef struct { U p; float original,written; int valid; } Change;
+static int game_pid=-1,game_watch=-1,active=0,ready=0,battle=0,failed=0;
+static U base,director;
+static float factor=1;
+static Change changes[64];
+static volatile sig_atomic_t stopping=0;
+static double heartbeat,scan_at;
+static double now(void){struct timespec t;clock_gettime(CLOCK_MONOTONIC,&t);return t.tv_sec+t.tv_nsec/1e9;}
+static void on_signal(int sig){(void)sig;stopping=1;}
+static int alive(void){struct pollfd p={game_watch,POLLIN,0};return game_watch>=0&&poll(&p,1,0)==0;}
+static int rd(U p,void *v,size_t n){
+ struct iovec local={v,n},remote={(void *)(uintptr_t)p,n};
+ return p>4096&&alive()&&process_vm_readv(game_pid,&local,1,&remote,1,0)==(ssize_t)n;
+}
+static int wr(U p,float f){
+ struct iovec local={&f,4},remote={(void *)(uintptr_t)p,4};
+ return alive()&&process_vm_writev(game_pid,&local,1,&remote,1,0)==4;
+}
+static U ptr(U p){U v=0;rd(p,&v,8);return v;}
+static int eq(float a,float b){return isfinite(a)&&isfinite(b)&&fabsf(a-b)<0.0001f;}
+static int schedulers(U *out){
+ U v[2];if(!rd(director+0xd8,v,16)||v[1]<v[0]||(v[1]-v[0])%8)return -1;
+ U n=(v[1]-v[0])/8;if(n<1||n>64||!rd(v[0],out,n*8))return -1;return (int)n;
+}
+static void restore(void){
+ U live[64];int n=schedulers(live);
+ for(int i=0;i<64;i++)if(changes[i].valid){
+  for(int j=0;j<n;j++)if(live[j]==changes[i].p){float f;
+   if(rd(live[j]+0x38,&f,4)&&eq(f,changes[i].written)&&!wr(live[j]+0x38,changes[i].original))failed=1;
+  }
+  changes[i].valid=0;
+ }
+}
+static int visited,hand,hud;
+static void walk(U p,int depth){
+ if(!p||depth>7||++visited>1800)return;
+ unsigned char node[0x1f0];if(!rd(p,node,sizeof node))return;
+ char name[101]={0};unsigned char *s=node+0x1d8;
+ if(!(s[0]&1)){size_t n=s[0]>>1;if(n<=22)memcpy(name,s+1,n);}
+ else {U len,buf;memcpy(&len,s+8,8);memcpy(&buf,s+16,8);if(len<=100)rd(buf,name,len);}
+ if(!strcmp(name,"__10_Contents")){ready=1;return;}
+ if(!strcmp(name,"wnd/game_hud_hand"))hand=1;
+ if(!strcmp(name,"wnd/game_hud_bottom"))hud=1;
+ if(!strcmp(name,"__390_Cache"))return;
+ U a,b;memcpy(&a,node+0x198,8);memcpy(&b,node+0x1a0,8);
+ if(b<a||(b-a)%8||(b-a)/8>1000)return;
+ U children[1000];size_t count=(b-a)/8;
+ if(count&&!rd(a,children,count*8))return;
+ for(size_t i=0;i<count;i++)walk(children[i],depth+1);
+}
+static void tick(void){
+ if(!alive()){failed=1;stopping=1;return;}
+ U live[64];int n=schedulers(live);
+ if(n<0){failed=1;factor=1;restore();return;}
+ if(now()-scan_at>.2){visited=hand=hud=ready=0;walk(ptr(director+0x1d0),0);battle=hand&&hud;scan_at=now();}
+ if(!active||!ready||factor==1||now()-heartbeat>2.5||failed){restore();return;}
+ for(int i=0;i<64;i++)if(changes[i].valid){
+  int found=0;for(int j=0;j<n;j++)if(changes[i].p==live[j])found=1;
+  if(!found)changes[i].valid=0;
+ }
+ for(int j=0;j<n;j++){
+  float current;int tag;if(!rd(live[j]+0x38,&current,4)||!rd(live[j]+0xe8,&tag,4)){failed=1;break;}
+  int slot=-1;for(int i=0;i<64;i++)if(changes[i].valid&&changes[i].p==live[j])slot=i;
+  float original=slot>=0&&eq(current,changes[slot].written)?changes[slot].original:current;
+  if(tag!=-1||!isfinite(original)||original<=0||original>4){
+   if(slot>=0){if(eq(current,changes[slot].written))wr(live[j]+0x38,changes[slot].original);changes[slot].valid=0;}
+   continue;
+  }
+  if(slot<0)for(int i=0;i<64;i++)if(!changes[i].valid){slot=i;break;}
+  if(slot<0){failed=1;break;}
+  changes[slot]=(Change){live[j],original,original*factor,1};
+  if(!eq(current,changes[slot].written)&&!wr(live[j]+0x38,changes[slot].written)){failed=1;break;}
+ }
+ if(failed){factor=1;restore();}
+}
+static void status(void){
+ int count=0;for(int i=0;i<64;i++)count+=changes[i].valid;
+ float ds=0;rd(director+0x25c,&ds,4);
+ printf("{\"factor\":%.6g,\"battle\":%s,\"contentReady\":%s,\"foreground\":%s,\"error\":\"%s\",\"modified\":%d,\"directorScale\":%.6g,\"helper_pid\":%d,\"schedulers\":[",factor,battle?"true":"false",ready?"true":"false",active?"true":"false",failed?"memory access failed":"",count,ds,getpid());
+ U live[64];int n=schedulers(live);
+ for(int j=0;j<n;j++){float f=0,orig=0;int tag=0;rd(live[j]+0x38,&f,4);rd(live[j]+0xe8,&tag,4);orig=f;
+  for(int i=0;i<64;i++)if(changes[i].valid&&changes[i].p==live[j])orig=changes[i].original;
+  printf("%s{\"address\":\"0x%llx\",\"tag\":%d,\"scale\":%.6g,\"base\":%.6g}",j?",":"",(unsigned long long)live[j],tag,f,orig);
+ }
+ puts("]}");fflush(stdout);
+}
+static int anim_count,anim_visited;
+static void animations(U p,int depth){
+ if(!p||depth>40||++anim_visited>10000||anim_count>=128)return;
+ unsigned char node[0x1f0];if(!rd(p,node,sizeof node))return;
+ char name[101]={0},type[100]={0};unsigned char *s=node+0x1d8;
+ if(!(s[0]&1)){size_t n=s[0]>>1;if(n<=22)memcpy(name,s+1,n);}
+ else {U len,buf;memcpy(&len,s+8,8);memcpy(&buf,s+16,8);if(len<=100)rd(buf,name,len);}
+ if(!strcmp(name,"__390_Cache"))return;
+ if(!strncmp(name,"model/",6)){
+  U vt;memcpy(&vt,node,8);U ti=ptr(vt-8);rd(ptr(ti+8),type,sizeof type-1);
+  U state=0;int offset=0;
+  if(strstr(type,"v317SkeletonAnimation")){state=ptr(p+0x578);offset=0x70;}
+  if(strstr(type,"v417SkeletonAnimation")){state=ptr(p+0x570);offset=0x7c;}
+  if(state&&ptr(state+0x58)>0){U track=ptr(ptr(state+0x68));float t;
+   if(track&&rd(track+offset,&t,4)&&isfinite(t)){
+    /* Names are omitted so arbitrary resource text never enters JSON. */
+    printf("%s{\"node\":\"0x%llx\",\"track\":\"0x%llx\",\"time\":%.9g}",anim_count?",":"",(unsigned long long)p,(unsigned long long)track,t);anim_count++;
+   }
+  }
+ }
+ U a,b;memcpy(&a,node+0x198,8);memcpy(&b,node+0x1a0,8);
+ if(b<a||(b-a)%8||(b-a)/8>1000)return;
+ U children[1000];size_t count=(b-a)/8;if(count&&!rd(a,children,count*8))return;
+ for(size_t i=0;i<count;i++)animations(children[i],depth+1);
+}
+int main(int argc,char **argv){
+ if(argc!=3)return 2;
+ int pid=atoi(argv[1]);base=strtoull(argv[2],NULL,16);char path[128],cmd[128]={0};
+ snprintf(path,sizeof path,"/proc/%d/cmdline",pid);int fd=open(path,O_RDONLY);
+ if(fd<0||read(fd,cmd,sizeof cmd-1)<=0)return 3;close(fd);
+ if(strcmp(cmd,"com.smilegate.chaoszero.stove.google"))return 4;
+ game_pid=pid;game_watch=(int)syscall(SYS_pidfd_open,pid,0);
+ if(game_watch<0){perror("watch game process");return 5;}
+ unsigned char signature[8],expected[8]={0,0x5c,2,0xbd,0xc0,3,0x5f,0xd6};
+ if(!rd(base+0x21d6a6c,signature,8)||memcmp(signature,expected,8))return 6;
+ director=ptr(base+0x3d45f70);U live[64];if(!director||schedulers(live)<0)return 7;
+ signal(SIGTERM,on_signal);signal(SIGINT,on_signal);signal(SIGHUP,on_signal);signal(SIGPIPE,SIG_IGN);
+ heartbeat=now();tick();status();
+ char input[128];size_t used=0;
+ while(!stopping){
+  struct pollfd p={STDIN_FILENO,POLLIN,0};int rc=poll(&p,1,40);
+  if(rc>0&&(p.revents&(POLLIN|POLLHUP))){
+   char c;ssize_t got=read(0,&c,1);if(got<=0)break;
+   if(c=='\n'){
+    input[used]=0;used=0;
+    if(input[0]=='H'){active=atoi(input+1)!=0;heartbeat=now();}
+    else if(input[0]=='F'){float f=strtof(input+1,NULL);if(isfinite(f)&&f>=1.0f&&f<=10.0f){restore();factor=f;}else failed=1;}
+    else if(input[0]=='Q'){factor=1;restore();status();break;}
+    else if(input[0]=='A'){tick();anim_count=anim_visited=0;printf("{\"animations\":[");animations(ptr(director+0x1d0),0);puts("]}");fflush(stdout);continue;}
+    else if(input[0]!='S'){failed=1;}
+    tick();status();
+   }else if(used<sizeof input-1)input[used++]=c;else {failed=1;stopping=1;}
+  }
+  tick();
+ }
+ restore();close(game_watch);return failed?8:0;
+}

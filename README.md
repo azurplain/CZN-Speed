@@ -75,9 +75,31 @@ CZN-Speed/
 ├── gui.py                              # CustomTkinter 暗色控制台界面、断连保护与 Win32 全局热键监听
 ├── test_refactor.py                    # 端口发现、procfs 探测、日志轮转与会话清理单元测试
 ├── requirements.txt                    # Python 依赖声明（customtkinter）
+├── native/
+│   ├── native_clock.c                  # Android 端底层变速辅助程序完整 C11 源码
+│   └── build.ps1                       # 使用 Zig 静态交叉编译并刷新 SHA-256 的构建脚本
 └── tools/
-    ├── native-clock                    # Android 端外部时钟读写辅助程序
+    ├── native-clock                    # 由 native/native_clock.c 编译生成的 x86_64 静态二进制
     └── native-clock.sha256             # 辅助程序完整性校验摘要
+```
+
+---
+
+## 从源码构建 `native-clock`
+
+底层辅助程序 `tools/native-clock` 由 [native/native_clock.c](native/native_clock.c) 使用 **Zig 0.15.2**（无需 Android NDK）静态交叉编译为 `x86_64-linux-musl` ELF64 二进制。
+
+```powershell
+# 自动使用 PATH / $env:ZIG_EXE 中的 Zig 编译并刷新 tools/native-clock.sha256
+.\native\build.ps1
+
+# 或显式指定 Zig 0.15.2 路径
+.\native\build.ps1 -ZigPath "C:\path\to\zig.exe"
+```
+
+等效编译参数：
+```powershell
+zig build-exe -target x86_64-linux-musl -lc -O ReleaseFast -static -fstrip -j4 -femit-bin=tools/native-clock -cflags -std=c11 -Wall -Wextra -Werror -- native/native_clock.c
 ```
 
 ---
@@ -90,6 +112,10 @@ CZN-Speed/
 ---
 
 ## 更新日志
+
+### v3.4.1 (2026-12-16)
+- **完整底层源码与可复现构建归档**：新增 [native/native_clock.c](native/native_clock.c) 完整 C11 源码与 [native/build.ps1](native/build.ps1) 一键构建脚本，使用 **Zig 0.15.2**（`x86_64-linux-musl` 静态链接、`-O ReleaseFast`）从源码重新编译生成 `tools/native-clock` 并刷新 `tools/native-clock.sha256`，取代此前的二进制修补方式。
+- **心跳超时适配**：`native_clock.c` 内置心跳超时恢复阈值由 `1.8s` 调整为 `2.5s`，更好地匹配 GUI `1000ms` 轮询周期，减少偶发 ADB 抖动导致的误恢复。
 
 ### v3.4 (2026-12-15)
 - **倍率上限提升至 10×**：修补 `tools/native-clock` 底层倍率校验（由 `{1.0, 1.5, 2.0}` 白名单改为 `1.0 ~ 10.0` 合法浮点区间校验，保留 NaN/越界防护并同步更新 `tools/native-clock.sha256`）。
