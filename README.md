@@ -113,6 +113,10 @@ zig build-exe -target x86_64-linux-musl -lc -O ReleaseFast -static -fstrip -j4 -
 
 ## 更新日志
 
+### v3.4.2 (2026-12-17)
+- **修复启动 `WinError 32` 文件占用冲突**：`controller_native.py` 写状态文件与日志轮转改用 `replace_with_retry()`（短退避重试并清理残留 `.tmp`），避免被 Windows 实时扫描或编辑器瞬时持锁导致启动失败。
+- **应对外部工具重启 ADB 服务**：心跳探测遇到 `daemon not running` / `device not found` 时自动执行一次 `adb connect <serial>` 并重测（同时记录 `adb_reconnected` 事件），减少与其他自带 ADB 工具并行使用时误触发断连，且不陷入无限重试。
+
 ### v3.4.1 (2026-12-16)
 - **完整底层源码与可复现构建归档**：新增 [native/native_clock.c](native/native_clock.c) 完整 C11 源码与 [native/build.ps1](native/build.ps1) 一键构建脚本，使用 **Zig 0.15.2**（`x86_64-linux-musl` 静态链接、`-O ReleaseFast`）从源码重新编译生成 `tools/native-clock` 并刷新 `tools/native-clock.sha256`，取代此前的二进制修补方式。
 - **心跳超时适配**：`native_clock.c` 内置心跳超时恢复阈值由 `1.8s` 调整为 `2.5s`，更好地匹配 GUI `1000ms` 轮询周期，减少偶发 ADB 抖动导致的误恢复。

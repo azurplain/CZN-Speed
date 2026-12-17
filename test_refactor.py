@@ -151,5 +151,31 @@ class NativeControllerProbeTests(unittest.TestCase):
   local=cn.ROOT/'tools/native-clock'
   expected=(cn.ROOT/'tools/native-clock.sha256').read_text(encoding='ascii').strip()
   self.assertEqual(hashlib.sha256(local.read_bytes()).hexdigest(),expected)
+ def test_replace_with_retry_recovers_winerror32(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   src=Path(tmp)/'a.tmp';dst=Path(tmp)/'a.json';src.write_text('ok',encoding='utf-8')
+   orig_replace=Path.replace;calls={'n':0}
+   def flaky(self_path,target):
+    calls['n']+=1
+    if calls['n']<3:raise PermissionError(13,'locked')
+    return orig_replace(self_path,target)
+   with patch.object(Path,'replace',flaky):
+    cn.replace_with_retry(src,dst,retries=5,delay=0)
+   self.assertEqual(calls['n'],3)
+   self.assertEqual(dst.read_text(encoding='utf-8'),'ok')
+ def test_probe_foreground_reconnects_once_on_adb_restart(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   lp=Path(tmp)/'log.jsonl';bp=Path(tmp)/'log.prev.jsonl'
+   with patch.object(cn,'LOG_PATH',lp),patch.object(cn,'LOG_BACKUP_PATH',bp):
+    c=self._bare_controller(lp)
+    try:
+     err=RuntimeError("* daemon not running\nadb.exe: device '127.0.0.1:16384' not found")
+     with patch.object(cn,'adb',side_effect=[err,'0\n===\n'+self.STAT_40744]),patch.object(cn.transport,'run') as mock_run:
+      self.assertTrue(c.probe_foreground())
+      mock_run.assert_called_once_with([cn.ADB,'connect','127.0.0.1:16384'],timeout=4)
+     events=[json.loads(line)['event'] for line in lp.read_text(encoding='utf-8').splitlines()]
+     self.assertIn('adb_reconnected',events)
+    finally:
+     c.log.close()
 if __name__=='__main__':unittest.main()
 

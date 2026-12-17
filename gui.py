@@ -50,7 +50,7 @@ def gui(c):
     ERR_COLOR = '#EF4444'
 
     window = ctk.CTk()
-    window.title('CZN-Speed · 卡厄思外部倍速控制台 v3.4.1')
+    window.title('CZN-Speed · 卡厄思外部倍速控制台 v3.4.2')
     window.geometry('680x550')
     window.resizable(False, False)
     window.configure(fg_color=BG_ROOT)

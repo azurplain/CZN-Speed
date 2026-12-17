@@ -13,6 +13,15 @@ LOG_MAX_BYTES=1024*1024
 MIN_FACTOR=1.0
 MAX_FACTOR=10.0
 
+def replace_with_retry(src,dst,retries=6,delay=0.05):
+    for attempt in range(retries):
+        try:
+            src.replace(dst)
+            return
+        except PermissionError:
+            if attempt==retries-1:raise
+            time.sleep(delay)
+
 def validate_factor(value):
     try:val=float(value)
     except (TypeError,ValueError):raise ValueError('Unsupported multiplier') from None
@@ -58,7 +67,7 @@ class Controller:
         if LOG_PATH.exists() and LOG_PATH.stat().st_size>=LOG_MAX_BYTES:
             if self.log and not self.log.closed:
                 self.log.close();self.log=None
-            LOG_PATH.replace(LOG_BACKUP_PATH)
+            replace_with_retry(LOG_PATH,LOG_BACKUP_PATH)
 
     def _open_log(self):
         self._rotate_log_if_needed()
@@ -76,7 +85,12 @@ class Controller:
         self.record('fault',{'reason':reason,'detail':str(detail),'pid':self.pid,'serial':self.serial,'last_query':self.last_query})
 
     def save(self):
-        temp=NATIVE_STATE.with_suffix('.tmp');temp.write_text(json.dumps(self.owned),encoding='utf-8');temp.replace(NATIVE_STATE)
+        temp=NATIVE_STATE.with_suffix('.tmp')
+        temp.write_text(json.dumps(self.owned),encoding='utf-8')
+        try:replace_with_retry(temp,NATIVE_STATE)
+        except Exception:
+            with contextlib.suppress(OSError):temp.unlink(missing_ok=True)
+            raise
 
     def resolve_game_process(self):
         pids_raw=adb('shell','pidof',PACKAGE,timeout=4,check=False).strip()
@@ -183,10 +197,22 @@ class Controller:
         try:
             output=adb('shell',probe_cmd,timeout=4)
         except Exception as e:
-            ended_at=time.time()
-            self.last_query={'command':'procfs_foreground_probe','started_at':started_at,'ended_at':ended_at,'duration_ms':round((ended_at-started_at)*1000,1),'status':'error','detail':str(e)}
-            self.record_fault('probe_error',str(e))
-            raise
+            err_text=str(e).lower()
+            if self.serial and ('not found' in err_text or 'daemon not running' in err_text):
+                with contextlib.suppress(Exception):transport.run([ADB,'connect',self.serial],timeout=4)
+                try:
+                    output=adb('shell',probe_cmd,timeout=4)
+                    self.record('adb_reconnected',{'serial':self.serial,'initial_error':str(e)})
+                except Exception as retry_err:
+                    ended_at=time.time()
+                    self.last_query={'command':'procfs_foreground_probe','started_at':started_at,'ended_at':ended_at,'duration_ms':round((ended_at-started_at)*1000,1),'status':'error','detail':str(retry_err)}
+                    self.record_fault('probe_error',str(retry_err))
+                    raise
+            else:
+                ended_at=time.time()
+                self.last_query={'command':'procfs_foreground_probe','started_at':started_at,'ended_at':ended_at,'duration_ms':round((ended_at-started_at)*1000,1),'status':'error','detail':str(e)}
+                self.record_fault('probe_error',str(e))
+                raise
         ended_at=time.time()
         status,active=parse_proc_probe(output,self.start_time)
         self.last_query={'command':'procfs_foreground_probe','started_at':started_at,'ended_at':ended_at,'duration_ms':round((ended_at-started_at)*1000,1),'status':status,'detail':'' if active is not None else output.strip()[:160]}
