@@ -14,7 +14,7 @@
 - **系统级全局热键与精细滑块**：支持 `Alt + 1`（`1.0×`）、`Alt + 2`（`1.5×`）、`Alt + 3`（`2.0×`）、`Alt + 4`（`5.0×`）、`Alt + 5`（`10.0×`），并内置 `1.0× ~ 10.0×`（步进 `0.5×`）滑块，无需切出模拟器窗口即可随时升降速。
 - **自动状态卫生与稳定性保护**：
   - 采用纯内核 `procfs`（`/proc/<pid>/oom_score_adj` + `/proc/<pid>/stat`）以 `1000ms` 间隔检测前后台与进程存活状态，**不调用 `dumpsys activity activities`**，避免高频触发 MuMu Android 15 `system_server` 窗口可见性计算空指针崩溃，且不产生额外 `su` 调用痕迹。
-  - 切出游戏窗口（进入后台）或无法确认前台状态时，自动暂停叠加并恢复游戏原始速度。
+  - 切出游戏窗口（进入后台）、进入双人联机模式（`multiplay` 页面/场景）或无法确认前台状态时，自动暂停叠加并恢复游戏原始速度；离开联机回到单人场景后自动恢复设定倍率。
   - 断连或游戏进程退出/重启时立即停止自动轮询、注销热键响应并禁用按钮，同时将最近一次查询起止时间、状态与退出原因写入自动轮转的本地日志（`evidence/native-controller.jsonl`，单文件上限 `1 MiB`）。
   - 关闭控制台窗口自动恢复所有调度器基线倍率，并彻底删除 `/data/local/tmp/czn-session-*` 临时目录。
   - 每次启动前过滤游戏子进程并校验主进程 `libssr.so` SHA-256 哈希与进程启动时间，防止游戏版本更新后误写内存。
@@ -112,6 +112,11 @@ zig build-exe -target x86_64-linux-musl -lc -O ReleaseFast -static -fstrip -j4 -
 ---
 
 ## 更新日志
+
+### v3.5 (2026-12-21)
+- **联机模式自动恢复原速**：`native/native_clock.c` 外部只读节点扫描新增联机特征识别（`wnd/*multiplay*`、`*multiplay_*`），进入双人联机作战主页/场景时自动暂停加速并恢复 `1.0×` 原速，状态 JSON 新增 `coop` 字段，控制台同步显示「联机模式（已自动恢复原速）」，退出联机后自动恢复原设定倍率。
+- **调度器上限扩展至 256**：将 `native/native_clock.c` 与 `controller_native.py` 应急恢复的调度器容量上限由 `64` 扩展至 `256`，避免高单位数或联机场景误触发 `memory access failed`。
+- **本地 Zig 构建**：使用本机 **Zig 0.15.2** 重新编译生成 `tools/native-clock` 并刷新 `tools/native-clock.sha256`。
 
 ### v3.4.2 (2026-12-17)
 - **修复启动 `WinError 32` 文件占用冲突**：`controller_native.py` 写状态文件与日志轮转改用 `replace_with_retry()`（短退避重试并清理残留 `.tmp`），避免被 Windows 实时扫描或编辑器瞬时持锁导致启动失败。

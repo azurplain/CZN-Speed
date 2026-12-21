@@ -50,7 +50,7 @@ def gui(c):
     ERR_COLOR = '#EF4444'
 
     window = ctk.CTk()
-    window.title('CZN-Speed · 卡厄思外部倍速控制台 v3.4.2')
+    window.title('CZN-Speed · 卡厄思外部倍速控制台 v3.5')
     window.geometry('680x550')
     window.resizable(False, False)
     window.configure(fg_color=BG_ROOT)
@@ -323,6 +323,9 @@ def gui(c):
             if not s['foreground']:
                 scene_text = '● 游戏处于后台（已自动恢复原速）'
                 scene_col = TEXT_SECONDARY
+            elif s.get('coop'):
+                scene_text = '● 联机模式（已自动恢复原速）'
+                scene_col = WARN_COLOR
             elif s['contentReady']:
                 scene_text = '● 战斗 / 演出场景运行中' if s['battle'] else '● 事件 / 界面场景运行中'
                 scene_col = '#34D399'
@@ -354,7 +357,7 @@ def gui(c):
                     text_color=TEXT_MUTED,
                 )
 
-            key = (s['factor'], s['contentReady'], s['battle'], s['foreground'], s['modified'], s['error'])
+            key = (s['factor'], s['contentReady'], s['battle'], s['foreground'], s.get('coop', False), s['modified'], s['error'])
             if key != last_state:
                 c.record('state', s)
                 last_state = key

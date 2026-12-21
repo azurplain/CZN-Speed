@@ -170,7 +170,7 @@ class Controller:
                 return privileged_bytes('dd',f'if=/proc/{self.pid}/mem',f'bs={size}',f'skip={position}','count=1','iflag=skip_bytes','status=none')
             director=struct.unpack('<Q',read_bytes(int(self.base,16)+0x3d45f70,8))[0]
             start,end=struct.unpack('<QQ',read_bytes(director+0xd8,16))
-            if end<start or (end-start)%8 or not 1<=(end-start)//8<=64:return
+            if end<start or (end-start)%8 or not 1<=(end-start)//8<=256:return
             live=set(struct.unpack('<'+'Q'*((end-start)//8),read_bytes(start,end-start)))
             restored=0
             for item in self.last_status['schedulers']:
