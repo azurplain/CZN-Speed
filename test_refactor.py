@@ -5,28 +5,45 @@ from unittest.mock import patch
 import controller_native as cn
 import runtime_session as r
 class DetectionTests(unittest.TestCase):
- def simulate(self,ports,games,fallback=False):
+ def simulate(self,ports,games,fallback=False,android_version='15.0'):
   def run(args,timeout=10):
    args=list(map(str,args));out='';code=0
    if 'info' in args:
     if fallback:raise OSError('manager unavailable')
-    out=json.dumps({str(i):dict(adb_port=p,index=str(i),is_android_started=True,android_version='15.0') for i,p in enumerate(ports)})
+    out=json.dumps({str(i):dict(adb_port=p,index=str(i),is_android_started=True,android_version=android_version) for i,p in enumerate(ports)})
    elif 'devices' in args:out='List of devices attached\n'+''.join(f'127.0.0.1:{p}\tdevice\n' for p in ports)
    elif 'pidof' in args:
-    out='123\n' if args[2] in games else '';code=0 if out else 1
+    serial=args[2]; pkg=args[-1]
+    hit=(serial in games) if isinstance(games,list) else (games.get(serial)==pkg)
+    out='123\n' if hit else '';code=0 if out else 1
    return SimpleNamespace(stdout=out,stderr='',returncode=code)
-  return patch.object(r,'run',side_effect=run)
+  fake_install=[(Path('adb.exe'),Path('MuMuManager.exe'))]
+  return patch.multiple(r,run=patch.DEFAULT,discover_mumu_installs=lambda:fake_install) if False else (
+   patch.object(r,'run',side_effect=run),
+   patch.object(r,'discover_mumu_installs',return_value=fake_install),
+   patch.object(Path,'exists',return_value=True),
+  )
+ def _run_sim(self,ports,games,fallback=False,android_version='15.0'):
+  import contextlib
+  stack=contextlib.ExitStack()
+  for cm in self.simulate(ports,games,fallback,android_version):stack.enter_context(cm)
+  return stack
  def test_clone(self):
-  with self.simulate([16384,16416],['127.0.0.1:16416']):self.assertEqual(r.detect_target_instance('game'),'127.0.0.1:16416')
+  with self._run_sim([16384,16416],['127.0.0.1:16416']):self.assertEqual(r.detect_target_instance('game'),'127.0.0.1:16416')
+ def test_android12_cn_package(self):
+  with self._run_sim([16416],{'127.0.0.1:16416':'com.tencent.czn'},android_version='12.0'):
+   self.assertEqual(r.detect_target_instance(['com.smilegate.chaoszero.stove.google','com.tencent.czn']),'127.0.0.1:16416')
+   self.assertEqual(r.ANDROID_VERSION,'12')
+   self.assertEqual(r.TARGET_PACKAGE,'com.tencent.czn')
  def test_ambiguity(self):
-  with self.simulate([16384,16416],['127.0.0.1:16384','127.0.0.1:16416']):
+  with self._run_sim([16384,16416],['127.0.0.1:16384','127.0.0.1:16416']):
    with self.assertRaisesRegex(RuntimeError,'Multiple'):r.detect_target_instance('game')
   self.assertIsNone(r.SERIAL)
  def test_missing(self):
-  with self.simulate([16384],[]):
+  with self._run_sim([16384],[]):
    with self.assertRaisesRegex(RuntimeError,'No running'):r.detect_target_instance('game')
  def test_fallback(self):
-  with self.simulate([16416],['127.0.0.1:16416'],True):self.assertEqual(r.detect_target_instance('game'),'127.0.0.1:16416')
+  with self._run_sim([16416],['127.0.0.1:16416'],True):self.assertEqual(r.detect_target_instance('game'),'127.0.0.1:16416')
  def test_wrong_cleanup(self):
   r.SERIAL='127.0.0.1:16416'
   with self.assertRaisesRegex(RuntimeError,'different'):r.clean_owned({'serial':'127.0.0.1:16384'})
@@ -172,7 +189,7 @@ class NativeControllerProbeTests(unittest.TestCase):
      err=RuntimeError("* daemon not running\nadb.exe: device '127.0.0.1:16384' not found")
      with patch.object(cn,'adb',side_effect=[err,'0\n===\n'+self.STAT_40744]),patch.object(cn.transport,'run') as mock_run:
       self.assertTrue(c.probe_foreground())
-      mock_run.assert_called_once_with([cn.ADB,'connect','127.0.0.1:16384'],timeout=4)
+      mock_run.assert_called_once_with([cn.transport.ADB,'connect','127.0.0.1:16384'],timeout=4)
      events=[json.loads(line)['event'] for line in lp.read_text(encoding='utf-8').splitlines()]
      self.assertIn('adb_reconnected',events)
     finally:

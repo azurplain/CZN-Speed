@@ -1,6 +1,6 @@
 # CZN-Speed
 
-面向 **MuMu 模拟器 15（Android 15 / API 35）** 的《卡厄思梦境》（*Chaos Zero Nightmare* 国际服）外部时间轴流速控制台。
+面向 **MuMu 模拟器 12 / 15（Android 12 & 15，兼容国际版与国服版 MuMu）** 的《卡厄思梦境》（*Chaos Zero Nightmare* **国际服 & 国服**）外部时间轴流速控制台。
 
 基于跨进程虚拟内存读写与动态引擎特征定位，直接调整底层 Cocos 引擎 `Scheduler` 时间缩放系数，**不向目标游戏进程注入 Frida 或任何第三方 `.so` 动态库**，并通过 `adb shell su -c` 调用 Magisk Root 权限执行、退出自动恢复原速并清理临时会话文件。
 
@@ -26,7 +26,7 @@
 ### 1. PC 端环境
 - **操作系统**：Windows 10 / 11
 - **Python 环境**：Python 3.12+（首次启动会自动检测并在 `.venv` 中安装 `customtkinter`）
-- **模拟器**：MuMu 模拟器 15（默认安装路径 `C:\Program Files\Netease\MuMuPlayer\nx_main\adb.exe`）
+- **模拟器**：MuMu 模拟器 12 / 15（国际版 `MuMuPlayer` 与国服版 `MuMu` 自动探测，也支持通过环境变量 `MUMU_ADB` 指定 `adb.exe`）
 
 ### 2. 模拟器端底层模块栈（Android 15）
 推荐使用 [Bascter-Main/mumu_magisk_lsposed_oneclick](https://github.com/Bascter-Main/mumu_magisk_lsposed_oneclick) 一键部署以下适配 Android 15 的底层框架组合：
@@ -112,6 +112,11 @@ zig build-exe -target x86_64-linux-musl -lc -O ReleaseFast -static -fstrip -j4 -
 ---
 
 ## 更新日志
+
+### v3.6 (2026-12-21)
+- **支持国服（`com.tencent.czn` `1.0.771`）与国际服双区服自动识别**：`native/native_clock.c` 与 `controller_native.py` 改为多区服引擎配置表（分别校验各自 `libssr.so` SHA-256、指令签名及 `Director` 偏移），无需手动切换。
+- **支持 MuMu 12（Android 12）与国服版/国际版 MuMu 自动发现**：`runtime_session.py` 自动扫描 `MuMuPlayer`、`MuMu`、`MuMuPlayer-12.0` 等常见安装路径（支持 `MUMU_ADB` 覆盖），放开 Android 12 与 Android 15 实例过滤。
+- **界面优化**：标题栏动态展示区服（国服/国际服）、游戏版本与 Android 系统版本（如 `国服 1.0.771 · A12 #1`）。
 
 ### v3.5 (2026-12-21)
 - **联机模式自动恢复原速**：`native/native_clock.c` 外部只读节点扫描新增联机特征识别（`wnd/*multiplay*`、`*multiplay_*`），进入双人联机作战主页/场景时自动暂停加速并恢复 `1.0×` 原速，状态 JSON 新增 `coop` 字段，控制台同步显示「联机模式（已自动恢复原速）」，退出联机后自动恢复原设定倍率。

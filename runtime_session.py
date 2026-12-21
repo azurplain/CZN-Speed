@@ -1,36 +1,72 @@
-"""ADB discovery and owned runtime cleanup for MuMu 15."""
+"""ADB discovery and owned runtime cleanup for MuMu 12/15 (Global & CN)."""
 import json
+import os
 import re
 import shlex
 import subprocess
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parent
+MUMU_CANDIDATE_DIRS=[
+    Path(r'C:\Program Files\Netease\MuMuPlayer\nx_main'),
+    Path(r'C:\Program Files\Netease\MuMu\nx_main'),
+    Path(r'C:\Program Files\Netease\MuMuPlayer-12.0\shell'),
+    Path(r'C:\Program Files\Netease\MuMuPlayerGlobal-12.0\shell'),
+    Path(r'C:\Program Files\Netease\MuMuPlayer-12.0\nx_main'),
+    Path(r'C:\Program Files\Netease\MuMuPlayerGlobal-12.0\nx_main'),
+]
 ADB=Path(r'C:\Program Files\Netease\MuMuPlayer\nx_main\adb.exe')
 MANAGER=ADB.with_name('MuMuManager.exe')
 SERIAL=None
 INSTANCE_INDEX=None
+ANDROID_VERSION=None
+TARGET_PACKAGE=None
 STATE=ROOT/'runtime-state.json'
+
+def discover_mumu_installs():
+    found=[]; seen=set()
+    env_adb=os.environ.get('MUMU_ADB','').strip()
+    if env_adb:
+        p=Path(env_adb)
+        if p.exists():
+            key=str(p.resolve()).lower()
+            seen.add(key); found.append((p,p.with_name('MuMuManager.exe')))
+    for folder in MUMU_CANDIDATE_DIRS:
+        adb_path=folder/'adb.exe'
+        if adb_path.exists():
+            key=str(adb_path.resolve()).lower()
+            if key not in seen:
+                seen.add(key); found.append((adb_path,folder/'MuMuManager.exe'))
+    if not found:
+        found.append((ADB,MANAGER))
+    return found
 
 def run(args, timeout=10):
     return subprocess.run([str(x) for x in args], capture_output=True, text=True,
                           encoding='utf-8', timeout=timeout,
                           creationflags=subprocess.CREATE_NO_WINDOW)
 
-def detect_target_instance(package_name: str) -> str:
-    global SERIAL, INSTANCE_INDEX
-    SERIAL=None; INSTANCE_INDEX=None
+def detect_target_instance(package_names) -> str:
+    global ADB, MANAGER, SERIAL, INSTANCE_INDEX, ANDROID_VERSION, TARGET_PACKAGE
+    SERIAL=None; INSTANCE_INDEX=None; ANDROID_VERSION=None; TARGET_PACKAGE=None
+    packages=[package_names] if isinstance(package_names,str) else list(package_names)
+    installs=discover_mumu_installs()
+    ADB,MANAGER=installs[0]
     candidates={}; errors=[]
-    try:
-        result=run([MANAGER,'info','-v','all'])
-        data=json.loads(result.stdout) if result.returncode==0 else {}
-        rows=data.values() if isinstance(data,dict) else data
-        for row in rows:
-            if not isinstance(row,dict):continue
-            if not row.get('is_android_started') or str(row.get('android_version','')).split('.')[0]!='15':continue
-            port=int(row.get('adb_port',0))
-            if 0<port<65536:candidates[f'127.0.0.1:{port}']=str(row.get('index','?'))
-    except (OSError,ValueError,subprocess.TimeoutExpired) as e:errors.append(str(e))
+    for adb_path,mgr_path in installs:
+        if not mgr_path.exists():continue
+        try:
+            result=run([mgr_path,'info','-v','all'])
+            data=json.loads(result.stdout) if result.returncode==0 else {}
+            rows=data.values() if isinstance(data,dict) else data
+            for row in rows:
+                if not isinstance(row,dict):continue
+                ver_major=str(row.get('android_version','')).split('.')[0]
+                if not row.get('is_android_started') or ver_major not in ('12','15'):continue
+                port=int(row.get('adb_port',0))
+                if 0<port<65536:
+                    candidates[f'127.0.0.1:{port}']=(str(row.get('index','?')),ver_major,adb_path,mgr_path)
+        except (OSError,ValueError,subprocess.TimeoutExpired) as e:errors.append(str(e))
     if not candidates:
         errors=[]
         result=run([ADB,'devices'])
@@ -38,19 +74,22 @@ def detect_target_instance(package_name: str) -> str:
         for line in result.stdout.splitlines():
             parts=line.split()
             if len(parts)==2 and parts[1]=='device' and re.fullmatch(r'127\.0\.0\.1:\d+',parts[0]):
-                candidates[parts[0]]='?'
+                candidates[parts[0]]=('?','?',ADB,MANAGER)
     matches=[]
-    for serial,index in candidates.items():
+    for serial,(index,ver_major,adb_path,mgr_path) in candidates.items():
         try:
-            run([ADB,'connect',serial])
-            result=run([ADB,'-s',serial,'shell','pidof',package_name],timeout=4)
-            if result.returncode==0 and re.fullmatch(r'\d+(?:\s+\d+)*',result.stdout.strip()):matches.append((serial,index))
-            elif result.returncode not in (0,1) or result.stderr.strip():errors.append(serial+': '+result.stderr.strip())
+            run([adb_path,'connect',serial])
+            for pkg in packages:
+                result=run([adb_path,'-s',serial,'shell','pidof',pkg],timeout=4)
+                if result.returncode==0 and re.fullmatch(r'\d+(?:\s+\d+)*',result.stdout.strip()):
+                    matches.append((serial,index,ver_major,adb_path,mgr_path,pkg))
+                elif result.returncode not in (0,1) or result.stderr.strip():
+                    errors.append(serial+': '+result.stderr.strip())
         except (OSError,subprocess.TimeoutExpired) as e:errors.append(serial+': '+str(e))
-    if len(matches)>1:raise RuntimeError('Multiple MuMu instances are running the game: '+', '.join(s for s,i in matches)+'. Close the game in all but one instance.')
+    if len(matches)>1:raise RuntimeError('Multiple MuMu instances are running the game: '+', '.join(f'{s} ({p})' for s,_,_,_,_,p in matches)+'. Close the game in all but one instance.')
     if errors and matches:raise RuntimeError('Could not rule out another active instance: '+'; '.join(errors))
-    if not matches:raise RuntimeError('No running MuMu 15 instance has the game open. Start MuMu and open '+package_name+'. '+ '; '.join(errors))
-    SERIAL,INSTANCE_INDEX=matches[0]
+    if not matches:raise RuntimeError('No running MuMu 12/15 instance has the game open. Start MuMu and open '+', '.join(packages)+'. '+'; '.join(errors))
+    SERIAL,INSTANCE_INDEX,ANDROID_VERSION,ADB,MANAGER,TARGET_PACKAGE=matches[0]
     return SERIAL
 
 def adb(*args,timeout=20,check=True):
@@ -79,7 +118,7 @@ def verify_root():
     try:
         if privileged('id','-u',timeout=15).strip()!='0':raise RuntimeError('su did not return UID 0')
     except (OSError,RuntimeError) as e:
-        raise RuntimeError('Magisk root unavailable. Enable Magisk and grant superuser access to Shell, then retry. '+str(e)) from e
+        raise RuntimeError('Root (su) unavailable. Enable MuMu Root or grant superuser access to Shell in Magisk, then retry. '+str(e)) from e
 
 def privileged_bytes(*args,input=None,timeout=3):
     p=subprocess.run(su_command(shlex.join(str(a) for a in args)),input=input,

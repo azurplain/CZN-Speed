@@ -6,6 +6,20 @@ from runtime_session import adb,verify_root,privileged,privileged_bytes,clean_ow
 
 PACKAGE='com.smilegate.chaoszero.stove.google'
 LIB_HASH='0cff265f29c4f3e4be25ae8408602bb632a98e90bba77c158ef6d8c0f726c168'
+PROFILES={
+    'com.smilegate.chaoszero.stove.google':{
+        'name':'global',
+        'label':'国际服',
+        'lib_hash':'0cff265f29c4f3e4be25ae8408602bb632a98e90bba77c158ef6d8c0f726c168',
+        'director_off':0x3d45f70,
+    },
+    'com.tencent.czn':{
+        'name':'cn',
+        'label':'国服',
+        'lib_hash':'8cefbcf89f42f7a099ba9f2f5733e7d9f5dd1700973e68af00d3e96c06ddf892',
+        'director_off':0x3c05128,
+    },
+}
 NATIVE_STATE=ROOT/'runtime-native-state.json'
 LOG_PATH=ROOT/'evidence/native-controller.jsonl'
 LOG_BACKUP_PATH=ROOT/'evidence/native-controller.prev.jsonl'
@@ -55,6 +69,7 @@ class Controller:
     def __init__(self):
         self.serial=None;self.process=None;self.owned=None;self.lock=None;self.responses=queue.Queue();self.last_status=None
         self.pid=None;self.start_time=None;self.last_query=None;self._fault_recorded=False;self.log=None
+        self.package=PACKAGE;self.profile=PROFILES[PACKAGE];self.android_version='?'
         (ROOT/'evidence').mkdir(exist_ok=True)
         self._open_log()
         self.lock=(ROOT/'controller.lock').open('a+b');self.lock.seek(0);self.lock.write(b'0');self.lock.flush();self.lock.seek(0)
@@ -92,8 +107,9 @@ class Controller:
             with contextlib.suppress(OSError):temp.unlink(missing_ok=True)
             raise
 
-    def resolve_game_process(self):
-        pids_raw=adb('shell','pidof',PACKAGE,timeout=4,check=False).strip()
+    def resolve_game_process(self,package=None):
+        pkg=package or getattr(self,'package',PACKAGE)
+        pids_raw=adb('shell','pidof',pkg,timeout=4,check=False).strip()
         pids=[int(token) for token in pids_raw.split() if token.isdigit() and int(token)>1]
         if not pids:raise RuntimeError('Open the game in selected MuMu instance first')
         pid_set=set(pids)
@@ -112,8 +128,12 @@ class Controller:
         return loaded[0]
 
     def connect(self):
-        self.serial=transport.detect_target_instance(PACKAGE)
+        self.serial=transport.detect_target_instance(list(PROFILES.keys()))
         self.instance_index=transport.INSTANCE_INDEX
+        self.android_version=transport.ANDROID_VERSION or '?'
+        self.package=transport.TARGET_PACKAGE or PACKAGE
+        self.profile=PROFILES[self.package]
+        self.region_label=self.profile['label']
         verify_root()
         for ledger in [STATE,NATIVE_STATE]:
             if ledger.exists():
@@ -121,15 +141,16 @@ class Controller:
                 if old.get('serial') != self.serial:
                     raise RuntimeError('Recovery ledger has a different or unknown instance; resolve it before starting: '+str(ledger))
                 clean_owned(old);ledger.unlink()
-        package=adb('shell','dumpsys','package',PACKAGE)
+        package=adb('shell','dumpsys','package',self.package)
         version=re.search(r'versionName=([^\s]+)',package)
         self.game_version=version.group(1) if version else 'unknown'
-        self.pid,self.start_time,maps,line=self.resolve_game_process()
+        self.pid,self.start_time,maps,line=self.resolve_game_process(self.package)
         self.base=line.split('-')[0]
         engine_hash=privileged('sha256sum',line.split()[-1]).split()[0].lower()
-        self.record('compatibility',{'game_version':self.game_version,'engine_sha256':engine_hash,'supported':engine_hash==LIB_HASH})
-        if engine_hash!=LIB_HASH:
-            raise RuntimeError(f'Game {self.game_version}: engine layout is not validated (SHA-256 {engine_hash}). No helper deployed; this engine requires separate adaptation.')
+        expected_hash=self.profile['lib_hash']
+        self.record('compatibility',{'region':self.profile['name'],'package':self.package,'android_version':self.android_version,'game_version':self.game_version,'engine_sha256':engine_hash,'supported':engine_hash==expected_hash})
+        if engine_hash!=expected_hash:
+            raise RuntimeError(f'{self.region_label} {self.game_version}: engine layout is not validated (SHA-256 {engine_hash}). No helper deployed; this engine requires separate adaptation.')
         directory='/data/local/tmp/czn-session-'+secrets.token_hex(12)
         binary=directory+'/cx-'+secrets.token_hex(6)
         self.owned={'directory':directory,'binary':binary,'pid':None,'port':None,'serial':self.serial,'stage':'/data/local/tmp/czn-stage-'+secrets.token_hex(12)};self.save()
@@ -138,13 +159,13 @@ class Controller:
         with local.open('rb') as f:digest=hashlib.file_digest(f,'sha256').hexdigest()
         if digest!=expected:raise RuntimeError('Helper checksum mismatch')
         transport.stage_helper(local,self.owned)
-        self.process=subprocess.Popen(transport.su_command(transport.shlex.join([binary,str(self.pid),self.base])),stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,encoding='utf-8',bufsize=1,creationflags=subprocess.CREATE_NO_WINDOW)
+        self.process=subprocess.Popen(transport.su_command(transport.shlex.join([binary,str(self.pid),self.base,self.profile['name']])),stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,encoding='utf-8',bufsize=1,creationflags=subprocess.CREATE_NO_WINDOW)
         def reader():
             for line in self.process.stdout:self.responses.put(line)
             self.responses.put(None)
         threading.Thread(target=reader,daemon=True).start()
         initial=self.response();self.owned['pid']=initial['helper_pid'];self.save()
-        self.record('connected',{'pid':self.pid,'backend':'external-process-vm','frida_named_maps_before':sum('frida' in l.lower() for l in maps.splitlines()),'helper_sha256':digest})
+        self.record('connected',{'pid':self.pid,'region':self.profile['name'],'package':self.package,'android_version':self.android_version,'backend':'external-process-vm','frida_named_maps_before':sum('frida' in l.lower() for l in maps.splitlines()),'helper_sha256':digest})
 
     def response(self):
         try:line=self.responses.get(timeout=5)
@@ -168,7 +189,7 @@ class Controller:
             if not stat or stat.rsplit(') ',1)[1].split()[19]!=self.start_time:return
             def read_bytes(position,size):
                 return privileged_bytes('dd',f'if=/proc/{self.pid}/mem',f'bs={size}',f'skip={position}','count=1','iflag=skip_bytes','status=none')
-            director=struct.unpack('<Q',read_bytes(int(self.base,16)+0x3d45f70,8))[0]
+            director=struct.unpack('<Q',read_bytes(int(self.base,16)+self.profile['director_off'],8))[0]
             start,end=struct.unpack('<QQ',read_bytes(director+0xd8,16))
             if end<start or (end-start)%8 or not 1<=(end-start)//8<=256:return
             live=set(struct.unpack('<'+'Q'*((end-start)//8),read_bytes(start,end-start)))
@@ -199,7 +220,7 @@ class Controller:
         except Exception as e:
             err_text=str(e).lower()
             if self.serial and ('not found' in err_text or 'daemon not running' in err_text):
-                with contextlib.suppress(Exception):transport.run([ADB,'connect',self.serial],timeout=4)
+                with contextlib.suppress(Exception):transport.run([transport.ADB,'connect',self.serial],timeout=4)
                 try:
                     output=adb('shell',probe_cmd,timeout=4)
                     self.record('adb_reconnected',{'serial':self.serial,'initial_error':str(e)})

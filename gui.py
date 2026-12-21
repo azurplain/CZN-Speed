@@ -50,7 +50,7 @@ def gui(c):
     ERR_COLOR = '#EF4444'
 
     window = ctk.CTk()
-    window.title('CZN-Speed · 卡厄思外部倍速控制台 v3.5')
+    window.title('CZN-Speed · 卡厄思外部倍速控制台 v3.6')
     window.geometry('680x550')
     window.resizable(False, False)
     window.configure(fg_color=BG_ROOT)
@@ -79,9 +79,11 @@ def gui(c):
         text_color=TEXT_PRIMARY,
     ).pack(side='left')
 
+    region_label = getattr(c, 'region_label', '国际服')
+    android_ver = getattr(c, 'android_version', '?')
     badge_instance = ctk.CTkLabel(
         title_row,
-        text=f" 国际服 {getattr(c, 'game_version', 'unknown')} · 实例 #{c.instance_index} ",
+        text=f" {region_label} {getattr(c, 'game_version', 'unknown')} · A{android_ver} #{c.instance_index} ",
         font=('Microsoft YaHei UI', 12, 'bold'),
         text_color='#38BDF8',
         fg_color='#0C2D48',
@@ -92,7 +94,7 @@ def gui(c):
 
     ctk.CTkLabel(
         header,
-        text=f'目标端口 {c.serial}  |  Magisk su 授权  |  零进程内注入 · 后台自动恢复',
+        text=f'目标端口 {c.serial}  |  su Root 授权  |  零进程内注入 · 后台/联机自动恢复',
         font=('Microsoft YaHei UI', 12),
         text_color=TEXT_SECONDARY,
     ).pack(anchor='w', pady=(4, 0))

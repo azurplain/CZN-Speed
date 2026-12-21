@@ -13,12 +13,21 @@
 #include <sys/syscall.h>
 
 /* External process_vm access only: no ptrace, remote thread or injected code.
- * Version 1.0.885; host additionally verifies the complete libssr SHA-256. */
+ * Supports Global (1.0.885) and CN (1.0.771); host additionally verifies libssr SHA-256. */
 #define MAX_SCHEDULERS 256
 typedef uint64_t U;
+typedef struct {
+ const char *name,*package;
+ U sig_off,director_off,scene_off,scale_off;
+ unsigned char sig[8];
+} Profile;
+static const Profile PROFILES[]={
+ {"global","com.smilegate.chaoszero.stove.google",0x21d6a6c,0x3d45f70,0x1d0,0x25c,{0x00,0x5c,0x02,0xbd,0xc0,0x03,0x5f,0xd6}},
+ {"cn","com.tencent.czn",0x2103f40,0x3c05128,0x1c8,0x254,{0x00,0x54,0x02,0xbd,0xc0,0x03,0x5f,0xd6}},
+};
 typedef struct { U p; float original,written; int valid; } Change;
 static int game_pid=-1,game_watch=-1,active=0,ready=0,battle=0,coop=0,failed=0;
-static U base,director;
+static U base,director,scene_off=0x1d0,scale_off=0x25c;
 static float factor=1;
 static Change changes[MAX_SCHEDULERS];
 static volatile sig_atomic_t stopping=0;
@@ -71,7 +80,7 @@ static void tick(void){
  if(!alive()){failed=1;stopping=1;return;}
  U live[MAX_SCHEDULERS];int n=schedulers(live);
  if(n<0){failed=1;factor=1;restore();return;}
- if(now()-scan_at>.2){visited=hand=hud=ready=coop=0;walk(ptr(director+0x1d0),0);battle=hand&&hud;scan_at=now();}
+ if(now()-scan_at>.2){visited=hand=hud=ready=coop=0;walk(ptr(director+scene_off),0);battle=hand&&hud;scan_at=now();}
  if(!active||!ready||coop||factor==1||now()-heartbeat>2.5||failed){restore();return;}
  for(int i=0;i<MAX_SCHEDULERS;i++)if(changes[i].valid){
   int found=0;for(int j=0;j<n;j++)if(changes[i].p==live[j])found=1;
@@ -94,7 +103,7 @@ static void tick(void){
 }
 static void status(void){
  int count=0;for(int i=0;i<MAX_SCHEDULERS;i++)count+=changes[i].valid;
- float ds=0;rd(director+0x25c,&ds,4);
+ float ds=0;rd(director+scale_off,&ds,4);
  printf("{\"factor\":%.6g,\"battle\":%s,\"contentReady\":%s,\"foreground\":%s,\"coop\":%s,\"error\":\"%s\",\"modified\":%d,\"directorScale\":%.6g,\"helper_pid\":%d,\"schedulers\":[",factor,battle?"true":"false",ready?"true":"false",active?"true":"false",coop?"true":"false",failed?"memory access failed":"",count,ds,getpid());
  U live[MAX_SCHEDULERS];int n=schedulers(live);
  for(int j=0;j<n;j++){float f=0,orig=0;int tag=0;rd(live[j]+0x38,&f,4);rd(live[j]+0xe8,&tag,4);orig=f;
@@ -129,16 +138,21 @@ static void animations(U p,int depth){
  for(size_t i=0;i<count;i++)animations(children[i],depth+1);
 }
 int main(int argc,char **argv){
- if(argc!=3)return 2;
+ if(argc<3||argc>4)return 2;
+ const char *prof_name=argc==4?argv[3]:"global";
+ const Profile *prof=NULL;
+ for(size_t i=0;i<sizeof PROFILES/sizeof PROFILES[0];i++)if(!strcmp(PROFILES[i].name,prof_name))prof=&PROFILES[i];
+ if(!prof)return 2;
+ scene_off=prof->scene_off;scale_off=prof->scale_off;
  int pid=atoi(argv[1]);base=strtoull(argv[2],NULL,16);char path[128],cmd[128]={0};
  snprintf(path,sizeof path,"/proc/%d/cmdline",pid);int fd=open(path,O_RDONLY);
  if(fd<0||read(fd,cmd,sizeof cmd-1)<=0)return 3;close(fd);
- if(strcmp(cmd,"com.smilegate.chaoszero.stove.google"))return 4;
+ if(strcmp(cmd,prof->package))return 4;
  game_pid=pid;game_watch=(int)syscall(SYS_pidfd_open,pid,0);
  if(game_watch<0){perror("watch game process");return 5;}
- unsigned char signature[8],expected[8]={0,0x5c,2,0xbd,0xc0,3,0x5f,0xd6};
- if(!rd(base+0x21d6a6c,signature,8)||memcmp(signature,expected,8))return 6;
- director=ptr(base+0x3d45f70);U live[MAX_SCHEDULERS];if(!director||schedulers(live)<0)return 7;
+ unsigned char signature[8];
+ if(!rd(base+prof->sig_off,signature,8)||memcmp(signature,prof->sig,8))return 6;
+ director=ptr(base+prof->director_off);U live[MAX_SCHEDULERS];if(!director||schedulers(live)<0)return 7;
  signal(SIGTERM,on_signal);signal(SIGINT,on_signal);signal(SIGHUP,on_signal);signal(SIGPIPE,SIG_IGN);
  heartbeat=now();tick();status();
  char input[128];size_t used=0;
@@ -151,7 +165,7 @@ int main(int argc,char **argv){
     if(input[0]=='H'){active=atoi(input+1)!=0;heartbeat=now();}
     else if(input[0]=='F'){float f=strtof(input+1,NULL);if(isfinite(f)&&f>=1.0f&&f<=10.0f){restore();factor=f;}else failed=1;}
     else if(input[0]=='Q'){factor=1;restore();status();break;}
-    else if(input[0]=='A'){tick();anim_count=anim_visited=0;printf("{\"animations\":[");animations(ptr(director+0x1d0),0);puts("]}");fflush(stdout);continue;}
+    else if(input[0]=='A'){tick();anim_count=anim_visited=0;printf("{\"animations\":[");animations(ptr(director+scene_off),0);puts("]}");fflush(stdout);continue;}
     else if(input[0]!='S'){failed=1;}
     tick();status();
    }else if(used<sizeof input-1)input[used++]=c;else {failed=1;stopping=1;}
