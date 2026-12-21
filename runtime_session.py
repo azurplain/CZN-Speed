@@ -22,21 +22,48 @@ INSTANCE_INDEX=None
 ANDROID_VERSION=None
 TARGET_PACKAGE=None
 STATE=ROOT/'runtime-state.json'
+CONFIG_PATH=ROOT/'mumu-config.json'
+
+def resolve_adb_from_path(user_path) -> Path | None:
+    p=Path(user_path)
+    if p.is_file() and p.name.lower()=='adb.exe':return p
+    if p.is_file() and p.name.lower()=='mumumanager.exe':
+        cand=p.with_name('adb.exe')
+        return cand if cand.exists() else None
+    if p.is_dir():
+        for rel in ('adb.exe','nx_main/adb.exe','shell/adb.exe','vms/adb.exe'):
+            cand=p/rel
+            if cand.exists():return cand
+    return None
+
+def load_custom_adb() -> Path | None:
+    if not CONFIG_PATH.exists():return None
+    try:
+        data=json.loads(CONFIG_PATH.read_text(encoding='utf-8'))
+        raw=data.get('adb_path','') if isinstance(data,dict) else ''
+        return resolve_adb_from_path(raw) if raw else None
+    except (OSError,ValueError):
+        return None
+
+def save_custom_adb(user_path) -> Path:
+    resolved=resolve_adb_from_path(user_path)
+    if not resolved:
+        raise ValueError('所选路径中未找到 adb.exe，请选择 MuMu 安装根目录、nx_main/shell 目录或 adb.exe 本身')
+    CONFIG_PATH.write_text(json.dumps({'adb_path':str(resolved)},ensure_ascii=False,indent=2),encoding='utf-8')
+    return resolved
 
 def discover_mumu_installs():
     found=[]; seen=set()
-    env_adb=os.environ.get('MUMU_ADB','').strip()
-    if env_adb:
-        p=Path(env_adb)
-        if p.exists():
-            key=str(p.resolve()).lower()
-            seen.add(key); found.append((p,p.with_name('MuMuManager.exe')))
-    for folder in MUMU_CANDIDATE_DIRS:
-        adb_path=folder/'adb.exe'
-        if adb_path.exists():
+    def add_candidate(adb_path):
+        if adb_path and adb_path.exists():
             key=str(adb_path.resolve()).lower()
             if key not in seen:
-                seen.add(key); found.append((adb_path,folder/'MuMuManager.exe'))
+                seen.add(key); found.append((adb_path,adb_path.with_name('MuMuManager.exe')))
+    add_candidate(load_custom_adb())
+    env_adb=os.environ.get('MUMU_ADB','').strip()
+    if env_adb:add_candidate(resolve_adb_from_path(env_adb))
+    for folder in MUMU_CANDIDATE_DIRS:
+        add_candidate(folder/'adb.exe')
     if not found:
         found.append((ADB,MANAGER))
     return found

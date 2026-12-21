@@ -1,6 +1,7 @@
 """External-process clock controller. Does not start Frida or inject a library."""
-import argparse,contextlib,hashlib,json,math,msvcrt,queue,re,secrets,struct,subprocess,threading,time
+import argparse,contextlib,hashlib,json,math,msvcrt,queue,re,secrets,struct,subprocess,tempfile,threading,time
 from pathlib import Path
+import engine_layout
 import runtime_session as transport
 from runtime_session import adb,verify_root,privileged,privileged_bytes,clean_owned,ROOT,ADB,STATE
 
@@ -12,14 +13,19 @@ PROFILES={
         'label':'国际服',
         'lib_hash':'0cff265f29c4f3e4be25ae8408602bb632a98e90bba77c158ef6d8c0f726c168',
         'director_off':0x3d45f70,
+        'sched_off':0xd8,
+        'ts_off':0x38,
     },
     'com.tencent.czn':{
         'name':'cn',
         'label':'国服',
         'lib_hash':'8cefbcf89f42f7a099ba9f2f5733e7d9f5dd1700973e68af00d3e96c06ddf892',
         'director_off':0x3c05128,
+        'sched_off':0xd8,
+        'ts_off':0x38,
     },
 }
+LAYOUT_CACHE_PATH=ROOT/'evidence/engine-layout-cache.json'
 NATIVE_STATE=ROOT/'runtime-native-state.json'
 LOG_PATH=ROOT/'evidence/native-controller.jsonl'
 LOG_BACKUP_PATH=ROOT/'evidence/native-controller.prev.jsonl'
@@ -69,7 +75,7 @@ class Controller:
     def __init__(self):
         self.serial=None;self.process=None;self.owned=None;self.lock=None;self.responses=queue.Queue();self.last_status=None
         self.pid=None;self.start_time=None;self.last_query=None;self._fault_recorded=False;self.log=None
-        self.package=PACKAGE;self.profile=PROFILES[PACKAGE];self.android_version='?'
+        self.package=PACKAGE;self.profile=PROFILES[PACKAGE];self.android_version='?';self.layout=None;self.layout_mode='builtin'
         (ROOT/'evidence').mkdir(exist_ok=True)
         self._open_log()
         self.lock=(ROOT/'controller.lock').open('a+b');self.lock.seek(0);self.lock.write(b'0');self.lock.flush();self.lock.seek(0)
@@ -127,6 +133,28 @@ class Controller:
         if len(loaded)>1:raise RuntimeError('Multiple game main processes detected; restart the game and retry')
         return loaded[0]
 
+    def resolve_engine_spec(self,remote_lib_path,engine_hash):
+        if engine_hash==self.profile['lib_hash']:
+            self.layout={'director_off':self.profile['director_off'],'sched_off':self.profile['sched_off'],'ts_off':self.profile['ts_off']}
+            self.layout_mode='builtin'
+            return self.profile['name']
+        cache=engine_layout.load_layout_cache(LAYOUT_CACHE_PATH)
+        cached=cache.get(engine_hash)
+        if isinstance(cached,dict) and all(k in cached for k in ('director_off','sig_off','sig','sched_off','scene_off','scale_off','ts_off','tag_off','children_off','name_off')):
+            self.layout=cached;self.layout_mode='cached'
+            return engine_layout.format_auto_spec(self.package,cached)
+        with tempfile.TemporaryDirectory() as tmp:
+            local_so=Path(tmp)/'libssr.so'
+            adb('pull',remote_lib_path,str(local_so),timeout=30)
+            try:
+                layout=engine_layout.resolve_libssr_layout(local_so)
+            except Exception as e:
+                raise RuntimeError(f'{self.region_label} {self.game_version} 引擎偏移已变化，无法自动定位（{e}），已中止启动以防误写内存。SHA-256: {engine_hash}') from e
+        cache[engine_hash]=layout
+        with contextlib.suppress(Exception):engine_layout.save_layout_cache(LAYOUT_CACHE_PATH,cache)
+        self.layout=layout;self.layout_mode='auto'
+        return engine_layout.format_auto_spec(self.package,layout)
+
     def connect(self):
         self.serial=transport.detect_target_instance(list(PROFILES.keys()))
         self.instance_index=transport.INSTANCE_INDEX
@@ -146,11 +174,10 @@ class Controller:
         self.game_version=version.group(1) if version else 'unknown'
         self.pid,self.start_time,maps,line=self.resolve_game_process(self.package)
         self.base=line.split('-')[0]
-        engine_hash=privileged('sha256sum',line.split()[-1]).split()[0].lower()
-        expected_hash=self.profile['lib_hash']
-        self.record('compatibility',{'region':self.profile['name'],'package':self.package,'android_version':self.android_version,'game_version':self.game_version,'engine_sha256':engine_hash,'supported':engine_hash==expected_hash})
-        if engine_hash!=expected_hash:
-            raise RuntimeError(f'{self.region_label} {self.game_version}: engine layout is not validated (SHA-256 {engine_hash}). No helper deployed; this engine requires separate adaptation.')
+        remote_lib=line.split()[-1]
+        engine_hash=privileged('sha256sum',remote_lib).split()[0].lower()
+        helper_profile=self.resolve_engine_spec(remote_lib,engine_hash)
+        self.record('compatibility',{'region':self.profile['name'],'package':self.package,'android_version':self.android_version,'game_version':self.game_version,'engine_sha256':engine_hash,'layout_mode':self.layout_mode,'supported':True})
         directory='/data/local/tmp/czn-session-'+secrets.token_hex(12)
         binary=directory+'/cx-'+secrets.token_hex(6)
         self.owned={'directory':directory,'binary':binary,'pid':None,'port':None,'serial':self.serial,'stage':'/data/local/tmp/czn-stage-'+secrets.token_hex(12)};self.save()
@@ -159,13 +186,13 @@ class Controller:
         with local.open('rb') as f:digest=hashlib.file_digest(f,'sha256').hexdigest()
         if digest!=expected:raise RuntimeError('Helper checksum mismatch')
         transport.stage_helper(local,self.owned)
-        self.process=subprocess.Popen(transport.su_command(transport.shlex.join([binary,str(self.pid),self.base,self.profile['name']])),stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,encoding='utf-8',bufsize=1,creationflags=subprocess.CREATE_NO_WINDOW)
+        self.process=subprocess.Popen(transport.su_command(transport.shlex.join([binary,str(self.pid),self.base,helper_profile])),stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,encoding='utf-8',bufsize=1,creationflags=subprocess.CREATE_NO_WINDOW)
         def reader():
             for line in self.process.stdout:self.responses.put(line)
             self.responses.put(None)
         threading.Thread(target=reader,daemon=True).start()
         initial=self.response();self.owned['pid']=initial['helper_pid'];self.save()
-        self.record('connected',{'pid':self.pid,'region':self.profile['name'],'package':self.package,'android_version':self.android_version,'backend':'external-process-vm','frida_named_maps_before':sum('frida' in l.lower() for l in maps.splitlines()),'helper_sha256':digest})
+        self.record('connected',{'pid':self.pid,'region':self.profile['name'],'package':self.package,'android_version':self.android_version,'layout_mode':self.layout_mode,'backend':'external-process-vm','frida_named_maps_before':sum('frida' in l.lower() for l in maps.splitlines()),'helper_sha256':digest})
 
     def response(self):
         try:line=self.responses.get(timeout=5)
@@ -189,14 +216,16 @@ class Controller:
             if not stat or stat.rsplit(') ',1)[1].split()[19]!=self.start_time:return
             def read_bytes(position,size):
                 return privileged_bytes('dd',f'if=/proc/{self.pid}/mem',f'bs={size}',f'skip={position}','count=1','iflag=skip_bytes','status=none')
-            director=struct.unpack('<Q',read_bytes(int(self.base,16)+self.profile['director_off'],8))[0]
-            start,end=struct.unpack('<QQ',read_bytes(director+0xd8,16))
+            layout=self.layout or self.profile
+            director=struct.unpack('<Q',read_bytes(int(self.base,16)+layout['director_off'],8))[0]
+            start,end=struct.unpack('<QQ',read_bytes(director+layout.get('sched_off',0xd8),16))
             if end<start or (end-start)%8 or not 1<=(end-start)//8<=256:return
             live=set(struct.unpack('<'+'Q'*((end-start)//8),read_bytes(start,end-start)))
             restored=0
+            ts_off=layout.get('ts_off',0x38)
             for item in self.last_status['schedulers']:
                 if item['scale']==item['base'] or int(item['address'],16) not in live:continue
-                position=int(item['address'],16)+0x38
+                position=int(item['address'],16)+ts_off
                 data=read_bytes(position,4)
                 if len(data)==4 and abs(struct.unpack('<f',data)[0]-item['scale'])<.0001:
                     privileged_bytes('dd',f'of=/proc/{self.pid}/mem','bs=4',f'seek={position}','count=1','oflag=seek_bytes','conv=notrunc','status=none',input=struct.pack('<f',item['base']))
@@ -274,19 +303,49 @@ class Controller:
 
 def main():
     from gui import gui,exercise
-    parser=argparse.ArgumentParser();parser.add_argument('--test',type=validate_factor);parser.add_argument('--seconds',type=float,default=8)
-    args=parser.parse_args();c=Controller()
+    parser=argparse.ArgumentParser();parser.add_argument('--test',type=validate_factor);parser.add_argument('--seconds',type=float,default=8);parser.add_argument('--adb',type=str,default='')
+    args=parser.parse_args()
+    if args.adb:transport.save_custom_adb(args.adb)
+    c=Controller()
     try:
         if args.test is None:gui(c)
         else:exercise(c,args.test,args.seconds)
     finally:c.close()
 
+def _prompt_mumu_dir_and_retry(err_msg):
+    import tkinter as tk
+    from tkinter import filedialog, messagebox
+    w=tk.Tk();w.withdraw()
+    try:
+        ask=messagebox.askyesno(
+            '外部倍速控制启动失败',
+            f'{err_msg}\n\n如果您的 MuMu 安装在自定义目录，是否现在手动选择 MuMu 安装目录（或 adb.exe）并重试？'
+        )
+        if not ask:return False
+        picked=filedialog.askdirectory(title='请选择 MuMu 安装目录（例如 MuMuPlayer 或 nx_main / shell 目录）')
+        if not picked:return False
+        try:
+            saved=transport.save_custom_adb(picked)
+            messagebox.showinfo('已保存 MuMu 路径',f'已定位到：\n{saved}\n\n正在重新连接...')
+            return True
+        except Exception as save_err:
+            messagebox.showerror('路径无效',str(save_err))
+            return False
+    finally:
+        w.destroy()
+
 if __name__=='__main__':
+    import sys
     try:main()
     except Exception as e:
         (ROOT/'evidence/native-last-error.txt').write_text(str(e),encoding='utf-8')
-        import sys
         if '--test' not in sys.argv:
+            msg=str(e)
+            if ('No running MuMu' in msg or 'Unable to enumerate ADB' in msg or 'WinError 2' in msg) and _prompt_mumu_dir_and_retry(msg):
+                try:main();sys.exit(0)
+                except Exception as e2:
+                    (ROOT/'evidence/native-last-error.txt').write_text(str(e2),encoding='utf-8')
+                    e=e2
             import tkinter as tk
             from tkinter import messagebox
             w=tk.Tk();w.withdraw();messagebox.showerror('外部倍速控制启动失败',str(e));w.destroy()

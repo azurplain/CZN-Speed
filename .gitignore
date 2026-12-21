@@ -6,6 +6,7 @@ venv/
 controller.lock
 runtime-state.json
 runtime-native-state.json
+mumu-config.json
 evidence/
 *.log
 *.tmp

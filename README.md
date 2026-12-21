@@ -17,7 +17,7 @@
   - 切出游戏窗口（进入后台）、进入双人联机模式（`multiplay` 页面/场景）或无法确认前台状态时，自动暂停叠加并恢复游戏原始速度；离开联机回到单人场景后自动恢复设定倍率。
   - 断连或游戏进程退出/重启时立即停止自动轮询、注销热键响应并禁用按钮，同时将最近一次查询起止时间、状态与退出原因写入自动轮转的本地日志（`evidence/native-controller.jsonl`，单文件上限 `1 MiB`）。
   - 关闭控制台窗口自动恢复所有调度器基线倍率，并彻底删除 `/data/local/tmp/czn-session-*` 临时目录。
-  - 每次启动前过滤游戏子进程并校验主进程 `libssr.so` SHA-256 哈希与进程启动时间，防止游戏版本更新后误写内存。
+  - **不再锁死游戏小版本**：内置已知引擎配置表，遇到游戏更新导致 `libssr.so` 哈希变化时，自动通过 `engine_layout.py` 解析 `.dynsym` 动态符号与 ARM64 指令定位最新偏移并本地缓存；仅当底层引擎结构发生破坏性变化、无法安全定位时才弹窗提醒并中止启动，防止误写内存。
 
 ---
 
@@ -26,7 +26,7 @@
 ### 1. PC 端环境
 - **操作系统**：Windows 10 / 11
 - **Python 环境**：Python 3.12+（首次启动会自动检测并在 `.venv` 中安装 `customtkinter`）
-- **模拟器**：MuMu 模拟器 12 / 15（国际版 `MuMuPlayer` 与国服版 `MuMu` 自动探测，也支持通过环境变量 `MUMU_ADB` 指定 `adb.exe`）
+- **模拟器**：MuMu 模拟器 12 / 15（自动探测国际版 `MuMuPlayer` 与国服版 `MuMu`；如安装在自定义目录，可在启动失败弹窗中一键手动选择、点击控制台右上角 **「指定 MuMu 目录」** 按钮，或通过 `--adb` / `MUMU_ADB` 指定并永久记住）
 
 ### 2. 模拟器端底层模块栈（Android 15）
 推荐使用 [Bascter-Main/mumu_magisk_lsposed_oneclick](https://github.com/Bascter-Main/mumu_magisk_lsposed_oneclick) 一键部署以下适配 Android 15 的底层框架组合：
@@ -70,8 +70,9 @@ CZN-Speed/
 ├── 启动倍速控制台.bat                  # 双击直接启动入口（无黑框，自带目录定位）
 ├── 创建桌面快捷方式.ps1              # 一键生成桌面快捷方式（不受运行位置限制）
 ├── Start-Speed.ps1                     # 自动检测/安装依赖并启动 Python GUI
-├── controller_native.py                # 核心控制器：实例发现、procfs 前后台探测、哈希校验、su -c 会话管理与故障记录
-├── runtime_session.py                  # ADB 多开端口自动识别、Magisk su 命令封装与临时目录清理
+├── controller_native.py                # 核心控制器：实例发现、动态引擎布局解析、procfs 探测、su 会话管理与故障记录
+├── engine_layout.py                    # libssr.so ELF64 ARM64 动态符号与偏移自动解析器（不锁游戏版本）
+├── runtime_session.py                  # 多 MuMu 路径/自定义目录识别、Magisk/内置 su 封装与临时目录清理
 ├── gui.py                              # CustomTkinter 暗色控制台界面、断连保护与 Win32 全局热键监听
 ├── test_refactor.py                    # 端口发现、procfs 探测、日志轮转与会话清理单元测试
 ├── requirements.txt                    # Python 依赖声明（customtkinter）
@@ -107,11 +108,17 @@ zig build-exe -target x86_64-linux-musl -lc -O ReleaseFast -static -fstrip -j4 -
 ## 安全与使用建议
 
 - **服务端时间校验边界**：底层黑名单隔离仅作用于客户端本地环境，无法改变服务器时钟。为降低单局最短耗时与发包频率异常风险，建议日常刷本优先使用 `1.5×` 档位，在高难榜单、抽卡或战斗结算前按 `Alt + 1` 切回原速。
-- **游戏版本更新适配**：当游戏大版本更新导致核心引擎 `libssr.so` 发生变动时，程序会主动拒绝启动并提示新的 SHA-256 摘要，需重新验证偏移后再更新 `LIB_HASH`。
+- **游戏版本更新适配**：不再因 `libssr.so` 哈希变化就一刀切拒绝启动；遇到新版本会自动拉取 `libssr.so` 解析符号与 ARM64 指令定位偏移并缓存，只有当引擎底层结构发生变化导致无法安全定位时才会主动报警中止。
 
 ---
 
 ## 更新日志
+
+### v3.7 (2026-12-21)
+- **取消版本锁死，改为动态引擎偏移自动解析**：新增 `engine_layout.py`，遇到游戏更新后的新 `libssr.so` 时自动解析 `.dynsym` 与 ARM64 机器码提取全部 10 项引擎偏移（`Director`、签名、`schedulers`、`_runningScene`、`directorScale`、`Scheduler`/`Node` 字段偏移）并本地缓存；若因更新导致底层结构变化无法安全定位，则明确弹窗提醒并中止，防止误写内存。
+- **`native_clock.c` 偏移全参数化**：新增 `auto:<package>:<offsets...>` 动态布局协议，同时保留 `global`/`cn` 内置配置与运行时 8 字节指令签名校验。
+- **支持手动定位 MuMu 自定义目录**：新增 `mumu-config.json` 持久化记忆；启动未发现 MuMu 时自动弹窗引导选择自定义安装目录，控制台界面右上角新增 **「指定 MuMu 目录」** 按钮，并支持命令行 `--adb` 参数。
+- **测试增强**：新增自定义目录解析与动态引擎布局解析/报错单元测试（共 25 项全部通过）。
 
 ### v3.6 (2026-12-21)
 - **支持国服（`com.tencent.czn` `1.0.771`）与国际服双区服自动识别**：`native/native_clock.c` 与 `controller_native.py` 改为多区服引擎配置表（分别校验各自 `libssr.so` SHA-256、指令签名及 `Director` 偏移），无需手动切换。

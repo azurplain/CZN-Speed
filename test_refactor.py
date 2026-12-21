@@ -194,5 +194,30 @@ class NativeControllerProbeTests(unittest.TestCase):
      self.assertIn('adb_reconnected',events)
     finally:
      c.log.close()
+ def test_custom_mumu_path_resolve_and_save(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp);(root/'nx_main').mkdir();adb_file=root/'nx_main'/'adb.exe';adb_file.write_bytes(b'MZ')
+   cfg=root/'mumu-config.json'
+   with patch.object(r,'CONFIG_PATH',cfg):
+    saved=r.save_custom_adb(root)
+    self.assertEqual(saved,adb_file)
+    self.assertEqual(r.load_custom_adb(),adb_file)
+    with self.assertRaises(ValueError):r.save_custom_adb(root/'missing')
+ def test_dynamic_engine_layout_fallback_and_alert(self):
+  import engine_layout
+  with tempfile.TemporaryDirectory() as tmp:
+   cache_path=Path(tmp)/'cache.json'
+   fake_layout={'director_off':0x3c05128,'sig_off':0x2103f40,'sig':'005402bdc0035fd6','sched_off':0xd8,'scene_off':0x1c8,'scale_off':0x254,'ts_off':0x38,'tag_off':0xe8,'children_off':0x198,'name_off':0x1d8}
+   c=object.__new__(cn.Controller)
+   c.package='com.tencent.czn';c.profile=cn.PROFILES['com.tencent.czn'];c.region_label='国服';c.game_version='1.0.999'
+   with patch.object(cn,'LAYOUT_CACHE_PATH',cache_path),patch.object(cn,'adb'),patch.object(engine_layout,'resolve_libssr_layout',return_value=fake_layout):
+    spec=c.resolve_engine_spec('/data/app/libssr.so','new_hash_123')
+    self.assertTrue(spec.startswith('auto:com.tencent.czn:2103f40:005402bdc0035fd6:3c05128:'))
+    self.assertEqual(c.layout_mode,'auto')
+    spec2=c.resolve_engine_spec('/data/app/libssr.so','new_hash_123')
+    self.assertEqual(spec2,spec)
+    self.assertEqual(c.layout_mode,'cached')
+   with patch.object(cn,'LAYOUT_CACHE_PATH',cache_path),patch.object(cn,'adb'),patch.object(engine_layout,'resolve_libssr_layout',side_effect=RuntimeError('缺少关键引擎符号')):
+    with self.assertRaisesRegex(RuntimeError,'引擎偏移已变化'):c.resolve_engine_spec('/data/app/libssr.so','broken_hash_456')
 if __name__=='__main__':unittest.main()
 

@@ -50,7 +50,7 @@ def gui(c):
     ERR_COLOR = '#EF4444'
 
     window = ctk.CTk()
-    window.title('CZN-Speed · 卡厄思外部倍速控制台 v3.6')
+    window.title('CZN-Speed · 卡厄思外部倍速控制台 v3.7')
     window.geometry('680x550')
     window.resizable(False, False)
     window.configure(fg_color=BG_ROOT)
@@ -92,12 +92,42 @@ def gui(c):
     )
     badge_instance.pack(side='right')
 
+    sub_row = ctk.CTkFrame(header, fg_color='transparent')
+    sub_row.pack(fill='x', pady=(4, 0))
+
     ctk.CTkLabel(
-        header,
+        sub_row,
         text=f'目标端口 {c.serial}  |  su Root 授权  |  零进程内注入 · 后台/联机自动恢复',
         font=('Microsoft YaHei UI', 12),
         text_color=TEXT_SECONDARY,
-    ).pack(anchor='w', pady=(4, 0))
+    ).pack(side='left')
+
+    def pick_mumu_dir():
+        from tkinter import filedialog, messagebox
+        import runtime_session as transport
+        picked = filedialog.askdirectory(title='选择自定义 MuMu 安装目录（如 MuMuPlayer / nx_main / shell）')
+        if not picked:
+            return
+        try:
+            saved = transport.save_custom_adb(picked)
+            messagebox.showinfo('已保存 MuMu 目录', f'已保存自定义 ADB 路径：\n{saved}\n\n下次启动控制台将优先使用该目录。')
+        except Exception as err:
+            messagebox.showerror('路径无效', str(err))
+
+    ctk.CTkButton(
+        sub_row,
+        text='指定 MuMu 目录',
+        font=('Microsoft YaHei UI', 11),
+        width=102,
+        height=24,
+        corner_radius=6,
+        fg_color=BG_CARD_ALT,
+        hover_color='#243047',
+        border_width=1,
+        border_color=BORDER_SUBTLE,
+        text_color=TEXT_SECONDARY,
+        command=pick_mumu_dir,
+    ).pack(side='right')
 
     # --- Live Telemetry Card ---
     status_card = ctk.CTkFrame(
