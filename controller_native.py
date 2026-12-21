@@ -279,6 +279,9 @@ class Controller:
         val=validate_factor(value)
         result=self.request(f'F {val:g}');self.record('factor',result);return result
 
+    def set_guard(self,enabled):
+        result=self.request('G '+str(int(bool(enabled))));self.record('guard',{'enabled':bool(enabled)});return result
+
     def close(self):
         try:
             if self.process:

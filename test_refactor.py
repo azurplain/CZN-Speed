@@ -219,5 +219,17 @@ class NativeControllerProbeTests(unittest.TestCase):
     self.assertEqual(c.layout_mode,'cached')
    with patch.object(cn,'LAYOUT_CACHE_PATH',cache_path),patch.object(cn,'adb'),patch.object(engine_layout,'resolve_libssr_layout',side_effect=RuntimeError('缺少关键引擎符号')):
     with self.assertRaisesRegex(RuntimeError,'引擎偏移已变化'):c.resolve_engine_spec('/data/app/libssr.so','broken_hash_456')
+ def test_set_guard_sends_command(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   lp=Path(tmp)/'log.jsonl';bp=Path(tmp)/'log.prev.jsonl'
+   with patch.object(cn,'LOG_PATH',lp),patch.object(cn,'LOG_BACKUP_PATH',bp):
+    c=self._bare_controller(lp)
+    try:
+     with patch.object(c,'request',return_value={'guardEnabled':False}) as req:
+      c.set_guard(False);req.assert_called_with('G 0')
+     with patch.object(c,'request',return_value={'guardEnabled':True}) as req:
+      c.set_guard(True);req.assert_called_with('G 1')
+    finally:
+     c.log.close()
 if __name__=='__main__':unittest.main()
 

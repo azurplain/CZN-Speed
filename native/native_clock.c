@@ -27,7 +27,7 @@ static const Profile PROFILES[]={
  {"cn","com.tencent.czn",0x2103f40,0x3c05128,0xd8,0x1c8,0x254,0x38,0xe8,0x198,0x1d8,{0x00,0x54,0x02,0xbd,0xc0,0x03,0x5f,0xd6}},
 };
 typedef struct { U p; float original,written; int valid; } Change;
-static int game_pid=-1,game_watch=-1,active=0,ready=0,battle=0,coop=0,failed=0;
+static int game_pid=-1,game_watch=-1,active=0,ready=0,battle=0,coop=0,guard=0,guard_enabled=1,failed=0;
 static U base,director,sched_off=0xd8,scene_off=0x1d0,scale_off=0x25c,ts_off=0x38,tag_off=0xe8,children_off=0x198,name_off=0x1d8;
 static size_t node_bytes=0x1f0;
 static float factor=1;
@@ -61,29 +61,32 @@ static void restore(void){
  }
 }
 static int visited,hand,hud;
-static void walk(U p,int depth){
+static void walk(U p,int depth,int in_select){
  if(!p||depth>7||++visited>2400)return;
  unsigned char node[MAX_NODE_BYTES];if(!rd(p,node,node_bytes))return;
  char name[101]={0};unsigned char *s=node+name_off;
  if(!(s[0]&1)){size_t n=s[0]>>1;if(n<=22)memcpy(name,s+1,n);}
  else {U len,buf;memcpy(&len,s+8,8);memcpy(&buf,s+16,8);if(len<=100)rd(buf,name,len);}
+ if(in_select&&name[0])guard=1;
  if(!strcmp(name,"__10_Contents"))ready=1;
  if(!strcmp(name,"wnd/game_hud_hand"))hand=1;
  if(!strcmp(name,"wnd/game_hud_bottom"))hud=1;
  if((!strncmp(name,"wnd/",4)&&strstr(name,"multiplay"))||strstr(name,"multiplay_"))coop=1;
+ if(strstr(name,"rhythm_game")||strstr(name,"tycoon_rooty")||(!strncmp(name,"wnd/",4)&&(strstr(name,"card_select")||strstr(name,"select_card")||strstr(name,"spark"))))guard=1;
  if(!strcmp(name,"__390_Cache"))return;
+ int child_select=in_select||!strcmp(name,"__123_HandCardSelectUI")||!strcmp(name,"__167_CardSelectDetail")||!strcmp(name,"__166_StorySelect");
  U a,b;memcpy(&a,node+children_off,8);memcpy(&b,node+children_off+8,8);
  if(b<a||(b-a)%8||(b-a)/8>1000)return;
  U children[1000];size_t count=(b-a)/8;
  if(count&&!rd(a,children,count*8))return;
- for(size_t i=0;i<count;i++)walk(children[i],depth+1);
+ for(size_t i=0;i<count;i++)walk(children[i],depth+1,child_select);
 }
 static void tick(void){
  if(!alive()){failed=1;stopping=1;return;}
  U live[MAX_SCHEDULERS];int n=schedulers(live);
  if(n<0){failed=1;factor=1;restore();return;}
- if(now()-scan_at>.2){visited=hand=hud=ready=coop=0;walk(ptr(director+scene_off),0);battle=hand&&hud;scan_at=now();}
- if(!active||!ready||coop||factor==1||now()-heartbeat>2.5||failed){restore();return;}
+ if(now()-scan_at>.2){visited=hand=hud=ready=coop=guard=0;walk(ptr(director+scene_off),0,0);battle=hand&&hud;scan_at=now();}
+ if(!active||!ready||coop||(guard_enabled&&guard)||factor==1||now()-heartbeat>2.5||failed){restore();return;}
  for(int i=0;i<MAX_SCHEDULERS;i++)if(changes[i].valid){
   int found=0;for(int j=0;j<n;j++)if(changes[i].p==live[j])found=1;
   if(!found)changes[i].valid=0;
@@ -106,7 +109,7 @@ static void tick(void){
 static void status(void){
  int count=0;for(int i=0;i<MAX_SCHEDULERS;i++)count+=changes[i].valid;
  float ds=0;rd(director+scale_off,&ds,4);
- printf("{\"factor\":%.6g,\"battle\":%s,\"contentReady\":%s,\"foreground\":%s,\"coop\":%s,\"error\":\"%s\",\"modified\":%d,\"directorScale\":%.6g,\"helper_pid\":%d,\"schedulers\":[",factor,battle?"true":"false",ready?"true":"false",active?"true":"false",coop?"true":"false",failed?"memory access failed":"",count,ds,getpid());
+ printf("{\"factor\":%.6g,\"battle\":%s,\"contentReady\":%s,\"foreground\":%s,\"coop\":%s,\"guard\":%s,\"guardEnabled\":%s,\"error\":\"%s\",\"modified\":%d,\"directorScale\":%.6g,\"helper_pid\":%d,\"schedulers\":[",factor,battle?"true":"false",ready?"true":"false",active?"true":"false",coop?"true":"false",guard?"true":"false",guard_enabled?"true":"false",failed?"memory access failed":"",count,ds,getpid());
  U live[MAX_SCHEDULERS];int n=schedulers(live);
  for(int j=0;j<n;j++){float f=0,orig=0;int tag=0;rd(live[j]+ts_off,&f,4);rd(live[j]+tag_off,&tag,4);orig=f;
   for(int i=0;i<MAX_SCHEDULERS;i++)if(changes[i].valid&&changes[i].p==live[j])orig=changes[i].original;
@@ -211,6 +214,7 @@ int main(int argc,char **argv){
     input[used]=0;used=0;
     if(input[0]=='H'){active=atoi(input+1)!=0;heartbeat=now();}
     else if(input[0]=='F'){float f=strtof(input+1,NULL);if(isfinite(f)&&f>=1.0f&&f<=10.0f){restore();factor=f;}else failed=1;}
+    else if(input[0]=='G'){guard_enabled=atoi(input+1)!=0;}
     else if(input[0]=='Q'){factor=1;restore();status();break;}
     else if(input[0]=='A'){tick();anim_count=anim_visited=0;printf("{\"animations\":[");animations(ptr(director+scene_off),0);puts("]}");fflush(stdout);continue;}
     else if(input[0]!='S'){failed=1;}

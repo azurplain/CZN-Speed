@@ -50,16 +50,16 @@ def gui(c):
     ERR_COLOR = '#EF4444'
 
     window = ctk.CTk()
-    window.title('CZN-Speed · 卡厄思外部倍速控制台 v3.7')
-    window.geometry('680x550')
+    window.title('CZN-Speed · 卡厄思外部倍速控制台 v3.8')
+    window.geometry('680x580')
     window.resizable(False, False)
     window.configure(fg_color=BG_ROOT)
 
     # Center window on primary screen
     window.update_idletasks()
     x = (window.winfo_screenwidth() - 680) // 2
-    y = (window.winfo_screenheight() - 550) // 2
-    window.geometry(f'680x550+{max(0, x)}+{max(0, y)}')
+    y = (window.winfo_screenheight() - 580) // 2
+    window.geometry(f'680x580+{max(0, x)}+{max(0, y)}')
 
     current_factor = 1.0
     disconnected = False
@@ -250,6 +250,7 @@ def gui(c):
         for btn in buttons.values():
             btn.configure(state='disabled')
         factor_slider.configure(state='disabled')
+        guard_switch.configure(state='disabled')
         scene_badge.configure(text='● 连接异常，已停止控制', text_color=ERR_COLOR)
         error_label.configure(
             text=f'{exc}（已停止自动查询并保留现场日志，请关闭控制台后重试）',
@@ -287,6 +288,30 @@ def gui(c):
         button_hover_color=ACCENT_HOVER,
     )
     factor_slider.pack(side='left', fill='x', expand=True, padx=(8, 0))
+
+    guard_row = ctk.CTkFrame(ctrl_card, fg_color='transparent')
+    guard_row.pack(fill='x', padx=18, pady=(0, 14))
+    guard_var = ctk.BooleanVar(value=True)
+
+    def on_guard_toggle():
+        if disconnected:
+            return
+        try:
+            if hasattr(c, 'set_guard'):
+                c.set_guard(guard_var.get())
+        except Exception as e:
+            mark_disconnected('guard_error', e)
+
+    guard_switch = ctk.CTkSwitch(
+        guard_row,
+        text='弹窗防卡死保护（灵光一闪 / 选卡 / 剧情选项 / 小游戏自动降 1×）',
+        variable=guard_var,
+        command=on_guard_toggle,
+        font=('Microsoft YaHei UI', 12),
+        text_color=TEXT_SECONDARY,
+        progress_color=ACCENT_ACTIVE,
+    )
+    guard_switch.pack(anchor='w')
 
     presets = [
         (1, '原速 1.0×', 'Alt+1'),
@@ -358,6 +383,9 @@ def gui(c):
             elif s.get('coop'):
                 scene_text = '● 联机模式（已自动恢复原速）'
                 scene_col = WARN_COLOR
+            elif s.get('guard') and s.get('guardEnabled', True):
+                scene_text = '● 选卡 / 灵光一闪保护中（已自动降 1×）'
+                scene_col = WARN_COLOR
             elif s['contentReady']:
                 scene_text = '● 战斗 / 演出场景运行中' if s['battle'] else '● 事件 / 界面场景运行中'
                 scene_col = '#34D399'
@@ -389,7 +417,7 @@ def gui(c):
                     text_color=TEXT_MUTED,
                 )
 
-            key = (s['factor'], s['contentReady'], s['battle'], s['foreground'], s.get('coop', False), s['modified'], s['error'])
+            key = (s['factor'], s['contentReady'], s['battle'], s['foreground'], s.get('coop', False), s.get('guard', False), s['modified'], s['error'])
             if key != last_state:
                 c.record('state', s)
                 last_state = key
