@@ -48,6 +48,7 @@ function Resolve-InstallerScript {
         } catch {}
     }
     $dirs += @(
+        (Join-Path $PSScriptRoot "mumu_magisk_lsposed_oneclick"),
         "C:\应用\mumu_magisk_lsposed_oneclick-main",
         (Join-Path $RepoRoot "mumu_magisk_lsposed_oneclick-main"),
         (Join-Path $env:USERPROFILE "Downloads\mumu_magisk_lsposed_oneclick-main"),

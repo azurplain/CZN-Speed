@@ -1,8 +1,10 @@
 """4-language localization (zh_CN, zh_TW, en, ja) for CZN-Speed GUI."""
 import json
+import sys
 from pathlib import Path
 
-CONFIG_PATH = Path(__file__).resolve().parent / 'mumu-config.json'
+ROOT = Path(sys.executable).resolve().parent if getattr(sys, 'frozen', False) else Path(__file__).resolve().parent
+CONFIG_PATH = ROOT / 'mumu-config.json'
 
 LANG_CHOICES = [
     ('zh_CN', '简体中文'),
@@ -16,13 +18,13 @@ CODE_TO_LABEL = {code: label for code, label in LANG_CHOICES}
 
 STRINGS = {
     'zh_CN': {
-        'window_title': 'CZN-Speed · 卡厄思外部倍速控制台 v3.9.1',
+        'window_title': 'CZN-Speed · 卡厄思外部倍速控制台 v4.0',
         'header_title': '卡厄思梦境 · 外部倍速控制台',
         'region_global': '国际服',
         'region_cn': '国服',
         'subtitle': '端口 {serial}  |  su Root 授权  |  零注入 · 后台/联机自动恢复',
         'btn_mumu_dir': '指定 MuMu 目录',
-        'btn_magisk': '修复 Magisk',
+        'btn_magisk': '安装/修复 Magisk',
         'btn_donate': '赞赏支持',
         'scene_waiting': '● 等待进入游戏场景',
         'scene_bg': '● 游戏处于后台（已自动恢复原速）',
@@ -58,13 +60,13 @@ STRINGS = {
         'donate_close': '关闭',
     },
     'zh_TW': {
-        'window_title': 'CZN-Speed · 卡厄思外部倍速控制台 v3.9.1',
+        'window_title': 'CZN-Speed · 卡厄思外部倍速控制台 v4.0',
         'header_title': '卡厄思夢境 · 外部倍速控制台',
         'region_global': '國際服',
         'region_cn': '陸服',
         'subtitle': '連接埠 {serial}  |  su Root 授權  |  零注入 · 背景/連線自動恢復',
         'btn_mumu_dir': '指定 MuMu 目錄',
-        'btn_magisk': '修復 Magisk',
+        'btn_magisk': '安裝/修復 Magisk',
         'btn_donate': '贊賞支持',
         'scene_waiting': '● 等待進入遊戲場景',
         'scene_bg': '● 遊戲處於背景（已自動恢復原速）',
@@ -100,13 +102,13 @@ STRINGS = {
         'donate_close': '關閉',
     },
     'en': {
-        'window_title': 'CZN-Speed · External Speed Console v3.9.1',
+        'window_title': 'CZN-Speed · External Speed Console v4.0',
         'header_title': 'Chaos Zero Nightmare · Speed Console',
         'region_global': 'Global',
         'region_cn': 'CN',
         'subtitle': 'Port {serial}  |  su Root  |  Zero-Injection · Auto-Restore',
         'btn_mumu_dir': 'MuMu Dir',
-        'btn_magisk': 'Fix Magisk',
+        'btn_magisk': 'Install/Fix Magisk',
         'btn_donate': 'Support',
         'scene_waiting': '● Waiting for game content scene',
         'scene_bg': '● Game in background (restored to 1×)',
@@ -142,13 +144,13 @@ STRINGS = {
         'donate_close': 'Close',
     },
     'ja': {
-        'window_title': 'CZN-Speed · 外部倍速コンソール v3.9.1',
+        'window_title': 'CZN-Speed · 外部倍速コンソール v4.0',
         'header_title': 'カオスゼロナイトメア · 外部倍速制御',
         'region_global': 'グローバル版',
         'region_cn': '中国版',
         'subtitle': 'ポート {serial}  |  su Root  |  非注入・自動復帰対応',
         'btn_mumu_dir': 'MuMu 場所',
-        'btn_magisk': 'Magisk 修復',
+        'btn_magisk': 'Magisk 導入/修復',
         'btn_donate': '支援する',
         'scene_waiting': '● ゲームシーン待機中',
         'scene_bg': '● バックグラウンド中（自動で 1× に復帰）',
@@ -184,13 +186,13 @@ STRINGS = {
         'donate_close': '閉じる',
     },
     'ko': {
-        'window_title': 'CZN-Speed · 외부 배속 콘솔 v3.9.1',
+        'window_title': 'CZN-Speed · 외부 배속 콘솔 v4.0',
         'header_title': '카오스 제로 나이트메어 · 외부 배속 콘솔',
         'region_global': '글로벌',
         'region_cn': '중국 서버',
         'subtitle': '포트 {serial}  |  su Root  |  비주입 · 자동 복구',
         'btn_mumu_dir': 'MuMu 경로',
-        'btn_magisk': 'Magisk 복구',
+        'btn_magisk': 'Magisk 설치/복구',
         'btn_donate': '후원하기',
         'scene_waiting': '● 게임 콘텐츠 화면 대기 중',
         'scene_bg': '● 백그라운드 전환 (자동 1× 복구)',

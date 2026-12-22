@@ -2,6 +2,7 @@ import ctypes
 import json
 import queue
 import subprocess
+import sys
 import threading
 import time
 import tkinter as tk
@@ -19,7 +20,7 @@ except ImportError as exc:
         '.\\.venv\\Scripts\\python.exe -m pip install customtkinter'
     ) from exc
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(sys.executable).resolve().parent if getattr(sys, 'frozen', False) else Path(__file__).resolve().parent
 
 
 def exercise(c, multiplier, seconds):
@@ -217,7 +218,7 @@ def gui(c):
         sub_row,
         text=t('btn_magisk'),
         font=('Microsoft YaHei UI', 11),
-        width=82,
+        width=112,
         height=24,
         corner_radius=6,
         fg_color=BG_CARD_ALT,

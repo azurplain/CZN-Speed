@@ -49,13 +49,14 @@
 
 ## 安装与使用方法
 
-### 1. 一键创建桌面快捷方式
-右键点击 **`创建桌面快捷方式.ps1`** → 选择 **「使用 PowerShell 运行」**，脚本会自动在**桌面**生成 **`卡厄思倍速控制台`** 快捷方式（不受运行位置限制，双击即可启动）。
+### 方式 A：下载开箱即用 EXE 便携包（推荐，无需安装 Python）
+1. 前往 [Releases](https://github.com/azurplain/CZN-Speed/releases/latest) 下载 `CZN-Speed-v4.0-win64.zip` 并解压到任意目录。
+2. 启动 MuMu 模拟器 12 / 15 并打开《卡厄思梦境》，直接双击 **`CZN-Speed.exe`** 即可使用（内置 `mumu_magisk_lsposed_oneclick`，如需首次安装或修复 Magisk，点击控制台 **「安装/修复 Magisk」** 即可，无需额外下载）。
 
-### 2. 启动控制台
-1. 启动 MuMu 模拟器 15 实例，打开《卡厄思梦境》并进入游戏主界面。
-2. 直接双击桌面上的 **`卡厄思倍速控制台`** 快捷方式（或双击项目目录内的 **`启动倍速控制台.bat`**）。首次启动会自动初始化虚拟环境并安装 `customtkinter`。
-3. **首次连接授权**：模拟器屏幕会弹出 Magisk 超级用户请求弹窗（请求给 `Shell` 授予 Root 权限），点击 **「允许（永久记住选择）」** 即可。
+### 方式 B：从源码运行
+1. 右键点击 **`创建桌面快捷方式.ps1`** → 选择 **「使用 PowerShell 运行」**，脚本会自动在**桌面**生成 **`卡厄思倍速控制台`** 快捷方式（或双击项目目录内的 **`启动倍速控制台.bat`**，首次启动会自动在 `.venv` 中安装 `customtkinter`）。
+2. **首次连接授权**：模拟器屏幕会弹出 Magisk 超级用户请求弹窗（请求给 `Shell` 授予 Root 权限），点击 **「允许（永久记住选择）」** 即可。
+3. **本地自行打包 EXE**：运行 `.\build_release.ps1` 即可生成 `dist\CZN-Speed\CZN-Speed.exe` 与 `release\CZN-Speed-v4.0-win64.zip`。
 
 ### 3. 快捷键说明
 
@@ -89,7 +90,8 @@ CZN-Speed/
 │   ├── native_clock.c                  # Android 端底层变速辅助程序完整 C11 源码
 │   └── build.ps1                       # 使用 Zig 静态交叉编译并刷新 SHA-256 的构建脚本
 └── tools/
-    ├── Run-MagiskSetup.ps1             # 一键 Magisk 修复/安装引导（自动定位 ADB 与桥接 IP）
+    ├── Run-MagiskSetup.ps1             # 一键 Magisk 安装/修复引导（自动定位 ADB 与桥接 IP）
+    ├── mumu_magisk_lsposed_oneclick/   # 内置第三方一键 Magisk/NeoZygisk/Vector 部署脚本（源自 Bascter-Main）
     ├── native-clock                    # 由 native/native_clock.c 编译生成的 x86_64 静态二进制
     └── native-clock.sha256             # 辅助程序完整性校验摘要
 ```
@@ -123,6 +125,11 @@ zig build-exe -target x86_64-linux-musl -lc -O ReleaseFast -static -fstrip -j4 -
 ---
 
 ## 更新日志
+
+### v4.0 (2026-12-22)
+- **开箱即用 EXE 便携发行包**：新增 `build_release.ps1`（PyInstaller `--onedir`），随 Release 直接发行 `CZN-Speed-v4.0-win64.zip`，解压后双击 **`CZN-Speed.exe`** 即可运行，无需安装 Python 或配置环境。
+- **完整内置 `mumu_magisk_lsposed_oneclick`**：将 [Bascter-Main/mumu_magisk_lsposed_oneclick](https://github.com/Bascter-Main/mumu_magisk_lsposed_oneclick) 集成至 `tools/mumu_magisk_lsposed_oneclick/`，控制台按钮升级为 **「安装/修复 Magisk」**，首次安装与更新后修复均无需额外下载，自动传参 `-AdbPath` 并自动检测桥接 IP。
+- **冻结态路径统一适配**：`runtime_session.py`、`i18n.py`、`gui.py` 统一兼容源码运行与打包后 `CZN-Speed.exe` 运行目录。
 
 ### v3.9.1 (2026-12-22)
 - **新增韩语（한국어）支持**：`i18n.py` 与控制台语言切换新增韩语，补充 [README_ko.md](README_ko.md)，现已完整支持 **简中 / 繁中 / 英文 / 日语 / 韩语** 五语界面与文档。

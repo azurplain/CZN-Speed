@@ -8,5 +8,14 @@ runtime-state.json
 runtime-native-state.json
 mumu-config.json
 evidence/
+build/
+dist/
+release/
+*.spec
+tools/mumu_magisk_lsposed_oneclick/backups/
+tools/mumu_magisk_lsposed_oneclick/config/
+tools/mumu_magisk_lsposed_oneclick/logs/
+tools/mumu_magisk_lsposed_oneclick/packages/
+tools/mumu_magisk_lsposed_oneclick/work/
 *.log
 *.tmp

@@ -4,9 +4,10 @@ import os
 import re
 import shlex
 import subprocess
+import sys
 from pathlib import Path
 
-ROOT=Path(__file__).resolve().parent
+ROOT=Path(sys.executable).resolve().parent if getattr(sys,'frozen',False) else Path(__file__).resolve().parent
 MUMU_CANDIDATE_DIRS=[
     Path(r'C:\Program Files\Netease\MuMuPlayer\nx_main'),
     Path(r'C:\Program Files\Netease\MuMu\nx_main'),
