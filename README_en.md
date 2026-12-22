@@ -26,7 +26,7 @@ It adjusts the underlying Cocos engine `Scheduler::timeScale` via cross-process 
 ## Quick Start
 
 ### Option A: Portable EXE Package (Recommended, No Python Required)
-1. Download `CZN-Speed-v4.1.5-win64.zip` from [Releases](https://github.com/azurplain/CZN-Speed/releases/latest) and extract it anywhere.
+1. Download `CZN-Speed-v4.1.6-win64.zip` from [Releases](https://github.com/azurplain/CZN-Speed/releases/latest) and extract it anywhere.
 2. Double-click **`CZN-Speed.exe`** anytime (even before starting the game); it auto-detects MuMu 12 / 15 and *Chaos Zero Nightmare* (Global or CN).
 3. **Bundled Magisk Installer / Fixer**: Click **Install/Fix Magisk** in the console (or run `.\tools\Run-MagiskSetup.ps1`).
 4. **Post-Magisk Setup Checklist (Required)**:

@@ -68,11 +68,11 @@ static void walk(U p,int depth,int in_select){
  if(!(s[0]&1)){size_t n=s[0]>>1;if(n<=22)memcpy(name,s+1,n);}
  else {U len,buf;memcpy(&len,s+8,8);memcpy(&buf,s+16,8);if(len<=100)rd(buf,name,len);}
  if(in_select&&name[0])guard=1;
- if(!strcmp(name,"__10_Contents"))ready=1;
+ if(!strcmp(name,"__10_Contents")){ready=1;return;}
  if(!strcmp(name,"wnd/game_hud_hand"))hand=1;
  if(!strcmp(name,"wnd/game_hud_bottom"))hud=1;
  if((!strncmp(name,"wnd/",4)&&strstr(name,"multiplay"))||strstr(name,"multiplay_"))coop=1;
- if(strstr(name,"rhythm_game")||strstr(name,"tycoon_rooty")||(!strncmp(name,"wnd/",4)&&(strstr(name,"card_select")||strstr(name,"select_card")||strstr(name,"spark"))))guard=1;
+ if(strstr(name,"r_spark")||strstr(name,"spark_root")||strstr(name,"rhythm_game")||strstr(name,"tycoon_rooty")||(!strncmp(name,"wnd/",4)&&(strstr(name,"card_select")||strstr(name,"select_card")||strstr(name,"spark"))))guard=1;
  if(!strcmp(name,"__390_Cache"))return;
  int child_select=in_select||!strcmp(name,"__123_HandCardSelectUI")||!strcmp(name,"__167_CardSelectDetail")||!strcmp(name,"__166_StorySelect");
  U a,b;memcpy(&a,node+children_off,8);memcpy(&b,node+children_off+8,8);
@@ -85,12 +85,8 @@ static void tick(void){
  if(!alive()){failed=1;stopping=1;return;}
  U live[MAX_SCHEDULERS];int n=schedulers(live);
  if(n<0){failed=1;factor=1;restore();return;}
- if(now()-scan_at>.2){visited=hand=hud=ready=coop=guard=0;walk(ptr(director+scene_off),0,0);battle=hand&&hud;scan_at=now();}
+ if(now()-scan_at>.025){visited=hand=hud=ready=coop=guard=0;walk(ptr(director+scene_off),0,0);battle=hand&&hud;scan_at=now();}
  if(!active||!ready||coop||(guard_enabled&&guard)||factor==1||now()-heartbeat>2.5||failed){restore();return;}
- for(int i=0;i<MAX_SCHEDULERS;i++)if(changes[i].valid){
-  int found=0;for(int j=0;j<n;j++)if(changes[i].p==live[j])found=1;
-  if(!found)changes[i].valid=0;
- }
  for(int j=0;j<n;j++){
   float current;int tag;if(!rd(live[j]+ts_off,&current,4)||!rd(live[j]+tag_off,&tag,4)){failed=1;break;}
   int slot=-1;for(int i=0;i<MAX_SCHEDULERS;i++)if(changes[i].valid&&changes[i].p==live[j])slot=i;
@@ -100,6 +96,12 @@ static void tick(void){
    continue;
   }
   if(slot<0)for(int i=0;i<MAX_SCHEDULERS;i++)if(!changes[i].valid){slot=i;break;}
+  if(slot<0){
+   for(int i=0;i<MAX_SCHEDULERS;i++){
+    int in_live=0;for(int k=0;k<n;k++)if(live[k]==changes[i].p){in_live=1;break;}
+    if(!in_live){slot=i;break;}
+   }
+  }
   if(slot<0){failed=1;break;}
   changes[slot]=(Change){live[j],original,original*factor,1};
   if(!eq(current,changes[slot].written)&&!wr(live[j]+ts_off,changes[slot].written)){failed=1;break;}
@@ -207,7 +209,7 @@ int main(int argc,char **argv){
  heartbeat=now();tick();status();
  char input[128];size_t used=0;
  while(!stopping){
-  struct pollfd p={STDIN_FILENO,POLLIN,0};int rc=poll(&p,1,40);
+  struct pollfd p={STDIN_FILENO,POLLIN,0};int rc=poll(&p,1,20);
   if(rc>0&&(p.revents&(POLLIN|POLLHUP))){
    char c;ssize_t got=read(0,&c,1);if(got<=0)break;
    if(c=='\n'){

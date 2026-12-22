@@ -56,7 +56,7 @@
 ## 安装与使用方法
 
 ### 方式 A：下载开箱即用 EXE 便携包（推荐，无需安装 Python）
-1. 前往 [Releases](https://github.com/azurplain/CZN-Speed/releases/latest) 下载便携压缩包（`CZN-Speed-v4.1.5-win64.zip`）并解压到任意目录。
+1. 前往 [Releases](https://github.com/azurplain/CZN-Speed/releases/latest) 下载便携压缩包（`CZN-Speed-v4.1.6-win64.zip`）并解压到任意目录。
 2. **随时双击 `CZN-Speed.exe` 即可打开控制台**（无需先启动游戏！）：新用户可直接点击 **「安装/修复 Magisk」** 或 **「指定 MuMu 目录」**；后台每 2.5 秒自动搜索 MuMu 12 / 15 中的《卡厄思梦境》进程，进入游戏后自动连接上线；断连后也可点击 **「重新搜索」** 一键重连，无需重启软件。
 
 ### 方式 B：从源码运行
@@ -131,6 +131,12 @@ zig build-exe -target x86_64-linux-musl -lc -O ReleaseFast -static -fstrip -j4 -
 ---
 
 ## 更新日志
+
+### v4.1.6 (2026-12-22)
+- **修复「灵光一闪」界面开启防卡死保护仍出现卡牌空白/不显示的根本问题**：
+  1. **修复调度器基线丢失导致永久卡死在高倍速**：此前某个游戏调度器在场景切换短暂从活跃列表消失时，`native_clock.c` 会立即清空其原始 `base` 记录；调度器重现时其已放大的 `timeScale`（如 `10×`）被误判为原始速度而无法回退，导致触发防卡死降速后该调度器仍停在 `10×` 把灵光一闪发牌动画瞬间跳过。现改为保留历史基线记录（仅在槽位满时淘汰非活跃项），确保触发保护或退出时 100% 恢复原始基线。
+  2. **补全 `r_spark_root` 节点识别并将 UI 防卡死扫描提速 8 倍（200ms → 25ms）**：新增对灵光一闪起手特效节点 `r_spark_root` / `spark_root` 的识别，同时将扫描间隔从 `200ms`（在 `10×` 下等于 2 秒游戏时间）缩短至 `25ms`、`poll()` 超时缩短至 `20ms`，并保留 `__10_Contents` 剪枝保持 `<0.3ms` 低开销，在卡牌弹出动画开始前即可瞬时降回 `1×`。
+- **本机 Zig 0.15.2 重建 `tools/native-clock`**：47,544 字节，SHA-256 `40f416a0a2ada6923cadf8827e1f8720685486b315f904dd2f384706915ad76c`。
 
 ### v4.1.5 (2026-12-22)
 - **控制台底部新增「Magisk 安装后必做配置」五语指引卡片**：利用控制台下方空间清晰提醒用户安装完 Magisk 后关闭桥接模式（切回 NAT）与自带 Root、在超级用户中授权 `com.android.shell`、开启强制黑名单并勾选 `com.tencent.czn`、`com.smilegate.chaoszero.stove.google`、`com.stove.mstove.google`。

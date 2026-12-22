@@ -26,7 +26,7 @@
 ## 빠른 시작
 
 ### 방법 A: 포터블 EXE 패키지 사용 (권장, Python 설치 불필요)
-1. [Releases](https://github.com/azurplain/CZN-Speed/releases/latest)에서 `CZN-Speed-v4.1.5-win64.zip`을 다운로드해 원하는 폴더에 압축 해제합니다.
+1. [Releases](https://github.com/azurplain/CZN-Speed/releases/latest)에서 `CZN-Speed-v4.1.6-win64.zip`을 다운로드해 원하는 폴더에 압축 해제합니다.
 2. 게임 실행 전에도 **`CZN-Speed.exe`**를 열 수 있으며 MuMu 12 / 15의 게임을 자동으로 탐지합니다.
 3. **Magisk 설치/복구 도구 내장**: 콘솔의 **「Magisk 설치/복구」**(또는 `.\tools\Run-MagiskSetup.ps1`)로 바로 실행합니다.
 4. **Magisk 설치 후 필수 설정**:
