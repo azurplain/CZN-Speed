@@ -1,9 +1,14 @@
 import ctypes
 import json
 import queue
+import subprocess
 import threading
 import time
+import tkinter as tk
 from ctypes import wintypes
+from pathlib import Path
+
+from i18n import CODE_TO_LABEL, LABEL_TO_CODE, LANG_CHOICES, load_language, save_language, tr
 
 try:
     import customtkinter as ctk
@@ -13,6 +18,8 @@ except ImportError as exc:
         '请在项目目录运行以下命令安装后重试：\n'
         '.\\.venv\\Scripts\\python.exe -m pip install customtkinter'
     ) from exc
+
+ROOT = Path(__file__).resolve().parent
 
 
 def exercise(c, multiplier, seconds):
@@ -34,7 +41,6 @@ def gui(c):
     ctk.set_appearance_mode('dark')
     ctk.set_default_color_theme('blue')
 
-    # Modern dark slate & cyber-teal palette
     BG_ROOT = '#0B0F17'
     BG_CARD = '#131A26'
     BG_CARD_ALT = '#192233'
@@ -49,42 +55,64 @@ def gui(c):
     WARN_COLOR = '#F59E0B'
     ERR_COLOR = '#EF4444'
 
+    lang = load_language()
+    t = lambda key, **kw: tr(lang, key, **kw)
+
     window = ctk.CTk()
-    window.title('CZN-Speed · 卡厄思外部倍速控制台 v3.8')
-    window.geometry('680x580')
+    window.title(t('window_title'))
+    window.geometry('700x600')
     window.resizable(False, False)
     window.configure(fg_color=BG_ROOT)
 
-    # Center window on primary screen
     window.update_idletasks()
-    x = (window.winfo_screenwidth() - 680) // 2
-    y = (window.winfo_screenheight() - 580) // 2
-    window.geometry(f'680x580+{max(0, x)}+{max(0, y)}')
+    x = (window.winfo_screenwidth() - 700) // 2
+    y = (window.winfo_screenheight() - 600) // 2
+    window.geometry(f'700x600+{max(0, x)}+{max(0, y)}')
 
     current_factor = 1.0
     disconnected = False
+    disconnect_err = ''
     POLL_INTERVAL_MS = 1000
+    last_snapshot = None
+
+    region_key = 'region_cn' if getattr(c, 'profile', {}).get('name') == 'cn' else 'region_global'
+    android_ver = getattr(c, 'android_version', '?')
+    game_ver = getattr(c, 'game_version', 'unknown')
 
     # --- Header Section ---
     header = ctk.CTkFrame(window, fg_color='transparent')
-    header.pack(fill='x', padx=24, pady=(20, 12))
+    header.pack(fill='x', padx=24, pady=(18, 12))
 
     title_row = ctk.CTkFrame(header, fg_color='transparent')
     title_row.pack(fill='x')
 
-    ctk.CTkLabel(
+    header_title_label = ctk.CTkLabel(
         title_row,
-        text='卡厄思梦境 · 外部倍速控制台',
-        font=('Microsoft YaHei UI', 20, 'bold'),
+        text=t('header_title'),
+        font=('Microsoft YaHei UI', 19, 'bold'),
         text_color=TEXT_PRIMARY,
-    ).pack(side='left')
+    )
+    header_title_label.pack(side='left')
 
-    region_label = getattr(c, 'region_label', '国际服')
-    android_ver = getattr(c, 'android_version', '?')
+    lang_menu = ctk.CTkOptionMenu(
+        title_row,
+        values=[label for _, label in LANG_CHOICES],
+        width=92,
+        height=26,
+        corner_radius=6,
+        font=('Microsoft YaHei UI', 11),
+        fg_color=BG_CARD_ALT,
+        button_color='#243047',
+        button_hover_color='#334155',
+        text_color=TEXT_PRIMARY,
+    )
+    lang_menu.set(CODE_TO_LABEL.get(lang, '简体中文'))
+    lang_menu.pack(side='right', padx=(8, 0))
+
     badge_instance = ctk.CTkLabel(
         title_row,
-        text=f" {region_label} {getattr(c, 'game_version', 'unknown')} · A{android_ver} #{c.instance_index} ",
-        font=('Microsoft YaHei UI', 12, 'bold'),
+        text=f' {t(region_key)} {game_ver} · A{android_ver} #{c.instance_index} ',
+        font=('Microsoft YaHei UI', 11, 'bold'),
         text_color='#38BDF8',
         fg_color='#0C2D48',
         corner_radius=6,
@@ -93,32 +121,119 @@ def gui(c):
     badge_instance.pack(side='right')
 
     sub_row = ctk.CTkFrame(header, fg_color='transparent')
-    sub_row.pack(fill='x', pady=(4, 0))
+    sub_row.pack(fill='x', pady=(6, 0))
 
-    ctk.CTkLabel(
+    subtitle_label = ctk.CTkLabel(
         sub_row,
-        text=f'目标端口 {c.serial}  |  su Root 授权  |  零进程内注入 · 后台/联机自动恢复',
-        font=('Microsoft YaHei UI', 12),
+        text=t('subtitle', serial=c.serial),
+        font=('Microsoft YaHei UI', 11),
         text_color=TEXT_SECONDARY,
-    ).pack(side='left')
+    )
+    subtitle_label.pack(side='left')
 
     def pick_mumu_dir():
         from tkinter import filedialog, messagebox
         import runtime_session as transport
-        picked = filedialog.askdirectory(title='选择自定义 MuMu 安装目录（如 MuMuPlayer / nx_main / shell）')
+        picked = filedialog.askdirectory(title=t('pick_mumu_title'))
         if not picked:
             return
         try:
             saved = transport.save_custom_adb(picked)
-            messagebox.showinfo('已保存 MuMu 目录', f'已保存自定义 ADB 路径：\n{saved}\n\n下次启动控制台将优先使用该目录。')
+            messagebox.showinfo(t('pick_mumu_ok_title'), t('pick_mumu_ok_msg', path=saved))
         except Exception as err:
-            messagebox.showerror('路径无效', str(err))
+            messagebox.showerror(t('pick_mumu_err_title'), str(err))
 
-    ctk.CTkButton(
+    def open_magisk_helper():
+        script = ROOT / 'tools' / 'Run-MagiskSetup.ps1'
+        if script.exists():
+            subprocess.Popen(
+                ['powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-NoExit', '-File', str(script)],
+                creationflags=subprocess.CREATE_NEW_CONSOLE,
+            )
+
+    donate_win = {'ref': None, 'img': None}
+
+    def open_donate_popup():
+        existing = donate_win['ref']
+        if existing is not None and existing.winfo_exists():
+            existing.lift()
+            existing.focus_force()
+            return
+        top = ctk.CTkToplevel(window)
+        top.title(t('donate_title'))
+        top.geometry('340x380')
+        top.resizable(False, False)
+        top.configure(fg_color=BG_ROOT)
+        top.transient(window)
+        donate_win['ref'] = top
+
+        ctk.CTkLabel(
+            top,
+            text=t('donate_desc'),
+            font=('Microsoft YaHei UI', 12),
+            text_color=TEXT_PRIMARY,
+            wraplength=296,
+            justify='center',
+        ).pack(padx=20, pady=(18, 12))
+
+        qr_path = ROOT / 'assets' / 'donate_qr.png'
+        if qr_path.exists():
+            photo = tk.PhotoImage(file=str(qr_path))
+            donate_win['img'] = photo
+            qr_frame = ctk.CTkFrame(top, fg_color='#FFFFFF', corner_radius=14)
+            qr_frame.pack(pady=(0, 14))
+            tk.Label(qr_frame, image=photo, bg='#FFFFFF', bd=0).pack(padx=10, pady=10)
+        else:
+            ctk.CTkLabel(top, text=t('donate_missing'), text_color=ERR_COLOR).pack(pady=40)
+
+        ctk.CTkButton(
+            top,
+            text=t('donate_close'),
+            width=110,
+            height=30,
+            corner_radius=8,
+            fg_color=BG_CARD_ALT,
+            hover_color='#243047',
+            command=top.destroy,
+        ).pack(pady=(0, 14))
+
+    btn_donate = ctk.CTkButton(
         sub_row,
-        text='指定 MuMu 目录',
+        text=t('btn_donate'),
+        font=('Microsoft YaHei UI', 11, 'bold'),
+        width=74,
+        height=24,
+        corner_radius=6,
+        fg_color='#3B2F13',
+        hover_color='#57431A',
+        border_width=1,
+        border_color='#B45309',
+        text_color='#FCD34D',
+        command=open_donate_popup,
+    )
+    btn_donate.pack(side='right', padx=(6, 0))
+
+    btn_magisk = ctk.CTkButton(
+        sub_row,
+        text=t('btn_magisk'),
         font=('Microsoft YaHei UI', 11),
-        width=102,
+        width=82,
+        height=24,
+        corner_radius=6,
+        fg_color=BG_CARD_ALT,
+        hover_color='#243047',
+        border_width=1,
+        border_color=BORDER_SUBTLE,
+        text_color=TEXT_SECONDARY,
+        command=open_magisk_helper,
+    )
+    btn_magisk.pack(side='right', padx=(6, 0))
+
+    btn_mumu_dir = ctk.CTkButton(
+        sub_row,
+        text=t('btn_mumu_dir'),
+        font=('Microsoft YaHei UI', 11),
+        width=98,
         height=24,
         corner_radius=6,
         fg_color=BG_CARD_ALT,
@@ -127,7 +242,8 @@ def gui(c):
         border_color=BORDER_SUBTLE,
         text_color=TEXT_SECONDARY,
         command=pick_mumu_dir,
-    ).pack(side='right')
+    )
+    btn_mumu_dir.pack(side='right')
 
     # --- Live Telemetry Card ---
     status_card = ctk.CTkFrame(
@@ -144,7 +260,7 @@ def gui(c):
 
     scene_badge = ctk.CTkLabel(
         telemetry_top,
-        text='● 等待进入游戏场景',
+        text=t('scene_waiting'),
         font=('Microsoft YaHei UI', 13, 'bold'),
         text_color=WARN_COLOR,
     )
@@ -152,7 +268,7 @@ def gui(c):
 
     scheduler_label = ctk.CTkLabel(
         telemetry_top,
-        text='已挂载调度器：0 个',
+        text=t('sched_count', n=0),
         font=('Microsoft YaHei UI', 12),
         text_color=TEXT_SECONDARY,
     )
@@ -160,7 +276,7 @@ def gui(c):
 
     multiplier_display = ctk.CTkLabel(
         status_card,
-        text='当前额外倍率：1.0×（原始流速）',
+        text=t('mult_1x'),
         font=('Microsoft YaHei UI', 15, 'bold'),
         text_color=TEXT_PRIMARY,
     )
@@ -168,15 +284,15 @@ def gui(c):
 
     error_label = ctk.CTkLabel(
         status_card,
-        text='倍率直接叠加在游戏当前速度上（内置 2× 叠加 1.5× = 实际 3.0×）',
+        text=t('tip_default'),
         font=('Microsoft YaHei UI', 12),
         text_color=TEXT_MUTED,
-        wraplength=556,
+        wraplength=610,
         justify='left',
     )
     error_label.pack(anchor='w', padx=18, pady=(0, 14))
 
-    # --- Multiplier Control Buttons Card ---
+    # --- Multiplier Control Card ---
     ctrl_card = ctk.CTkFrame(
         window,
         fg_color=BG_CARD,
@@ -186,12 +302,13 @@ def gui(c):
     )
     ctrl_card.pack(fill='x', padx=24, pady=(0, 14))
 
-    ctk.CTkLabel(
+    ctrl_title_label = ctk.CTkLabel(
         ctrl_card,
-        text='快捷倍率切换（支持局内全局热键，最高额外 10.0×）',
+        text=t('ctrl_title'),
         font=('Microsoft YaHei UI', 12, 'bold'),
         text_color=TEXT_SECONDARY,
-    ).pack(anchor='w', padx=18, pady=(12, 10))
+    )
+    ctrl_title_label.pack(anchor='w', padx=18, pady=(12, 10))
 
     btn_row = ctk.CTkFrame(ctrl_card, fg_color='transparent')
     btn_row.pack(fill='x', padx=18, pady=(0, 12))
@@ -203,10 +320,10 @@ def gui(c):
 
     slider_val_label = ctk.CTkLabel(
         slider_row,
-        text='精细滑块：1.0×',
+        text=t('slider_label', val=1.0),
         font=('Microsoft YaHei UI', 12, 'bold'),
         text_color=TEXT_SECONDARY,
-        width=110,
+        width=116,
         anchor='w',
     )
     slider_val_label.pack(side='left')
@@ -233,7 +350,7 @@ def gui(c):
                     border_width=1,
                     text_color=TEXT_PRIMARY,
                 )
-        slider_val_label.configure(text=f'精细滑块：{active_val:g}×')
+        slider_val_label.configure(text=t('slider_label', val=active_val))
         slider_syncing = True
         try:
             factor_slider.set(max(1.0, min(10.0, float(active_val))))
@@ -241,21 +358,19 @@ def gui(c):
             slider_syncing = False
 
     def mark_disconnected(reason, exc):
-        nonlocal disconnected
+        nonlocal disconnected, disconnect_err
         if disconnected:
             return
         disconnected = True
+        disconnect_err = str(exc)
         if hasattr(c, 'record_fault'):
-            c.record_fault(reason, str(exc))
+            c.record_fault(reason, disconnect_err)
         for btn in buttons.values():
             btn.configure(state='disabled')
         factor_slider.configure(state='disabled')
         guard_switch.configure(state='disabled')
-        scene_badge.configure(text='● 连接异常，已停止控制', text_color=ERR_COLOR)
-        error_label.configure(
-            text=f'{exc}（已停止自动查询并保留现场日志，请关闭控制台后重试）',
-            text_color=ERR_COLOR,
-        )
+        scene_badge.configure(text=t('scene_disconnected'), text_color=ERR_COLOR)
+        error_label.configure(text=t('tip_disconnected', err=disconnect_err), text_color=ERR_COLOR)
 
     def setfactor(v):
         nonlocal current_factor
@@ -273,7 +388,7 @@ def gui(c):
         if slider_syncing or disconnected:
             return
         snapped = round(float(val) * 2) / 2
-        slider_val_label.configure(text=f'精细滑块：{snapped:g}×')
+        slider_val_label.configure(text=t('slider_label', val=snapped))
         if abs(snapped - current_factor) >= 0.49:
             setfactor(snapped)
 
@@ -304,7 +419,7 @@ def gui(c):
 
     guard_switch = ctk.CTkSwitch(
         guard_row,
-        text='弹窗防卡死保护（灵光一闪 / 选卡 / 剧情选项 / 小游戏自动降 1×）',
+        text=t('guard_switch'),
         variable=guard_var,
         command=on_guard_toggle,
         font=('Microsoft YaHei UI', 12),
@@ -314,17 +429,17 @@ def gui(c):
     guard_switch.pack(anchor='w')
 
     presets = [
-        (1, '原速 1.0×', 'Alt+1'),
-        (1.5, '额外 1.5×', 'Alt+2'),
-        (2, '额外 2.0×', 'Alt+3'),
-        (5, '额外 5.0×', 'Alt+4'),
-        (10, '最高 10×', 'Alt+5'),
+        (1, 'preset_1', 'Alt+1'),
+        (1.5, 'preset_1_5', 'Alt+2'),
+        (2, 'preset_2', 'Alt+3'),
+        (5, 'preset_5', 'Alt+4'),
+        (10, 'preset_10', 'Alt+5'),
     ]
 
-    for idx, (val, title_txt, key_hint) in enumerate(presets):
+    for idx, (val, key_name, key_hint) in enumerate(presets):
         btn = ctk.CTkButton(
             btn_row,
-            text=f'{title_txt}\n[{key_hint}]',
+            text=f'{t(key_name)}\n[{key_hint}]',
             font=('Microsoft YaHei UI', 12, 'bold'),
             height=54,
             corner_radius=10,
@@ -340,25 +455,85 @@ def gui(c):
     footer.pack(fill='x', padx=24, pady=(0, 12))
 
     hotkeys = GlobalHotkeys()
-    hotkey_msg = '全局热键：Alt+1 原速 · Alt+2 1.5× · Alt+3 2× · Alt+4 5× · Alt+5 10×'
-    hotkey_color = '#34D399'
-    if hotkeys.errors:
-        hotkey_msg = '热键注册异常：' + ', '.join(hotkeys.errors)
-        hotkey_color = ERR_COLOR
-
-    ctk.CTkLabel(
+    hotkey_label = ctk.CTkLabel(
         footer,
-        text=hotkey_msg,
+        text=t('hotkey_err', errs=', '.join(hotkeys.errors)) if hotkeys.errors else t('hotkey_ok'),
         font=('Microsoft YaHei UI', 12),
-        text_color=hotkey_color,
-    ).pack(anchor='w')
+        text_color=ERR_COLOR if hotkeys.errors else '#34D399',
+    )
+    hotkey_label.pack(anchor='w')
 
-    ctk.CTkLabel(
+    footer_note_label = ctk.CTkLabel(
         footer,
-        text='安全保护：切出游戏窗口自动暂停加速，关闭本控制台自动恢复原始流速并清理临时会话。',
+        text=t('footer_note'),
         font=('Microsoft YaHei UI', 11),
         text_color=TEXT_MUTED,
-    ).pack(anchor='w', pady=(3, 0))
+    )
+    footer_note_label.pack(anchor='w', pady=(3, 0))
+
+    def render_snapshot(s):
+        if not s['foreground']:
+            scene_text, scene_col = t('scene_bg'), TEXT_SECONDARY
+        elif s.get('coop'):
+            scene_text, scene_col = t('scene_coop'), WARN_COLOR
+        elif s.get('guard') and s.get('guardEnabled', True):
+            scene_text, scene_col = t('scene_guard'), WARN_COLOR
+        elif s['contentReady']:
+            scene_text = t('scene_battle') if s['battle'] else t('scene_event')
+            scene_col = '#34D399'
+        else:
+            scene_text, scene_col = t('scene_waiting'), WARN_COLOR
+
+        scene_badge.configure(text=scene_text, text_color=scene_col)
+        scheduler_label.configure(text=t('sched_count', n=s['modified']))
+
+        fac = float(s['factor'])
+        if fac <= 1.0:
+            multiplier_display.configure(text=t('mult_1x'), text_color=TEXT_PRIMARY)
+        else:
+            multiplier_display.configure(
+                text=t('mult_nx', fac=fac, total=fac * 2),
+                text_color='#38BDF8',
+            )
+
+        if s['error']:
+            error_label.configure(text=t('tip_error', err=s['error']), text_color=ERR_COLOR)
+        else:
+            error_label.configure(text=t('tip_default'), text_color=TEXT_MUTED)
+
+    def on_language_change(selected_label):
+        nonlocal lang
+        new_lang = LABEL_TO_CODE.get(selected_label, 'zh_CN')
+        if new_lang == lang:
+            return
+        lang = new_lang
+        save_language(lang)
+        window.title(t('window_title'))
+        header_title_label.configure(text=t('header_title'))
+        badge_instance.configure(text=f' {t(region_key)} {game_ver} · A{android_ver} #{c.instance_index} ')
+        subtitle_label.configure(text=t('subtitle', serial=c.serial))
+        btn_mumu_dir.configure(text=t('btn_mumu_dir'))
+        btn_magisk.configure(text=t('btn_magisk'))
+        btn_donate.configure(text=t('btn_donate'))
+        ctrl_title_label.configure(text=t('ctrl_title'))
+        guard_switch.configure(text=t('guard_switch'))
+        for val, key_name, key_hint in presets:
+            buttons[val].configure(text=f'{t(key_name)}\n[{key_hint}]')
+        slider_val_label.configure(text=t('slider_label', val=current_factor))
+        hotkey_label.configure(text=t('hotkey_err', errs=', '.join(hotkeys.errors)) if hotkeys.errors else t('hotkey_ok'))
+        footer_note_label.configure(text=t('footer_note'))
+        if disconnected:
+            scene_badge.configure(text=t('scene_disconnected'), text_color=ERR_COLOR)
+            error_label.configure(text=t('tip_disconnected', err=disconnect_err), text_color=ERR_COLOR)
+        elif last_snapshot is not None:
+            render_snapshot(last_snapshot)
+        else:
+            scene_badge.configure(text=t('scene_waiting'))
+            scheduler_label.configure(text=t('sched_count', n=0))
+            multiplier_display.configure(text=t('mult_1x'))
+            error_label.configure(text=t('tip_default'))
+
+    lang_menu.configure(command=on_language_change)
 
     def hotkey_poll():
         if disconnected:
@@ -374,48 +549,15 @@ def gui(c):
     last_state = None
 
     def poll():
-        nonlocal last_state, current_factor
+        nonlocal last_state, current_factor, last_snapshot
         try:
             s = c.heartbeat()
-            if not s['foreground']:
-                scene_text = '● 游戏处于后台（已自动恢复原速）'
-                scene_col = TEXT_SECONDARY
-            elif s.get('coop'):
-                scene_text = '● 联机模式（已自动恢复原速）'
-                scene_col = WARN_COLOR
-            elif s.get('guard') and s.get('guardEnabled', True):
-                scene_text = '● 选卡 / 灵光一闪保护中（已自动降 1×）'
-                scene_col = WARN_COLOR
-            elif s['contentReady']:
-                scene_text = '● 战斗 / 演出场景运行中' if s['battle'] else '● 事件 / 界面场景运行中'
-                scene_col = '#34D399'
-            else:
-                scene_text = '● 等待进入游戏内容场景'
-                scene_col = WARN_COLOR
-
-            scene_badge.configure(text=scene_text, text_color=scene_col)
-            scheduler_label.configure(text=f"已调整调度器：{s['modified']} 个")
-
+            last_snapshot = s
             fac = float(s['factor'])
             if abs(fac - current_factor) > 1e-4:
                 current_factor = fac
                 refresh_button_styles(current_factor)
-
-            if fac <= 1.0:
-                multiplier_display.configure(text='当前额外倍率：1.0×（原始流速）', text_color=TEXT_PRIMARY)
-            else:
-                multiplier_display.configure(
-                    text=f'当前额外倍率：{fac:g}×（叠加内置 2× 为 {fac * 2:g}×）',
-                    text_color='#38BDF8',
-                )
-
-            if s['error']:
-                error_label.configure(text=f"状态提示：{s['error']}", text_color=ERR_COLOR)
-            else:
-                error_label.configure(
-                    text='日常推图建议优先使用 1.5×，结算或抽卡前可按 Alt+1 切回原速。',
-                    text_color=TEXT_MUTED,
-                )
+            render_snapshot(s)
 
             key = (s['factor'], s['contentReady'], s['battle'], s['foreground'], s.get('coop', False), s.get('guard', False), s['modified'], s['error'])
             if key != last_state:

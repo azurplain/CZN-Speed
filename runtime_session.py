@@ -49,7 +49,14 @@ def save_custom_adb(user_path) -> Path:
     resolved=resolve_adb_from_path(user_path)
     if not resolved:
         raise ValueError('所选路径中未找到 adb.exe，请选择 MuMu 安装根目录、nx_main/shell 目录或 adb.exe 本身')
-    CONFIG_PATH.write_text(json.dumps({'adb_path':str(resolved)},ensure_ascii=False,indent=2),encoding='utf-8')
+    data={}
+    if CONFIG_PATH.exists():
+        try:
+            loaded=json.loads(CONFIG_PATH.read_text(encoding='utf-8'))
+            if isinstance(loaded,dict):data=loaded
+        except (OSError,ValueError):pass
+    data['adb_path']=str(resolved)
+    CONFIG_PATH.write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding='utf-8')
     return resolved
 
 def discover_mumu_installs():

@@ -231,5 +231,15 @@ class NativeControllerProbeTests(unittest.TestCase):
       c.set_guard(True);req.assert_called_with('G 1')
     finally:
      c.log.close()
+ def test_i18n_all_languages_complete(self):
+  import i18n
+  base_keys=set(i18n.STRINGS['zh_CN'].keys())
+  for code in ('zh_CN','zh_TW','en','ja'):
+   self.assertEqual(set(i18n.STRINGS[code].keys()),base_keys,f'Missing keys in {code}')
+  with tempfile.TemporaryDirectory() as tmp:
+   cfg=Path(tmp)/'mumu-config.json'
+   with patch.object(i18n,'CONFIG_PATH',cfg):
+    i18n.save_language('ja')
+    self.assertEqual(i18n.load_language(),'ja')
 if __name__=='__main__':unittest.main()
 

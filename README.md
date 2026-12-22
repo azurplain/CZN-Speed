@@ -1,5 +1,9 @@
 # CZN-Speed
 
+<p align="center">
+  <b>简体中文</b> · <a href="README_zh-TW.md">繁體中文</a> · <a href="README_en.md">English</a> · <a href="README_ja.md">日本語</a>
+</p>
+
 面向 **MuMu 模拟器 12 / 15（Android 12 & 15，兼容国际版与国服版 MuMu）** 的《卡厄思梦境》（*Chaos Zero Nightmare* **国际服 & 国服**）外部时间轴流速控制台。
 
 基于跨进程虚拟内存读写与动态引擎特征定位，直接调整底层 Cocos 引擎 `Scheduler` 时间缩放系数，**不向目标游戏进程注入 Frida 或任何第三方 `.so` 动态库**，并通过 `adb shell su -c` 调用 Magisk Root 权限执行、退出自动恢复原速并清理临时会话文件。
@@ -10,7 +14,7 @@
 
 - **无侵入外部控制**：零进程内模块注入、零 `ptrace` 调试附加（`TracerPid=0`），避免传统 Hook 方案带来的内存模块痕迹。
 - **全场景流速叠加**：支持战斗、剧情对话、随机事件演出及 UI 过渡动画加速；倍率直接叠加在游戏当前流速之上（例如游戏内置 `2.0×` 叠加额外 `1.5×` = 实际 `3.0×`）。
-- **CustomTkinter 暗色控制台**：实时显示当前实例编号、ADB 端口、场景激活状态与已调整的调度器数量，并提供当前档位高亮反馈；支持双击 `.bat` 或桌面快捷方式一键启动。
+- **CustomTkinter 暗色控制台（四语支持）**：内置 **简体中文 / 繁體中文 / English / 日本語** 实时切换，动态展示区服、Android 版本、场景状态与已调整调度器数量；内置 **「指定 MuMu 目录」**、**「修复 Magisk」** 与 **「赞赏支持」** 快捷入口。
 - **系统级全局热键与精细滑块**：支持 `Alt + 1`（`1.0×`）、`Alt + 2`（`1.5×`）、`Alt + 3`（`2.0×`）、`Alt + 4`（`5.0×`）、`Alt + 5`（`10.0×`），并内置 `1.0× ~ 10.0×`（步进 `0.5×`）滑块，无需切出模拟器窗口即可随时升降速。
 - **自动状态卫生与稳定性保护**：
   - 采用纯内核 `procfs`（`/proc/<pid>/oom_score_adj` + `/proc/<pid>/stat`）以 `1000ms` 间隔检测前后台与进程存活状态，**不调用 `dumpsys activity activities`**，避免高频触发 MuMu Android 15 `system_server` 窗口可见性计算空指针崩溃，且不产生额外 `su` 调用痕迹。
@@ -37,7 +41,9 @@
 | **NeoZygisk** | `v2.4+` (`id=zygisksu`) | 替代内置 Zygisk，提供 `kernel_umount` 独立挂载命名空间隔离。 |
 | **Vector** | `zygisk_vector` | 适配 Android 15 的 LSPosed 框架模块（供按需加载通用功能模块）。 |
 
-> **模拟器设置要求**：底层框架部署完成后，请在 MuMu 15「裝置設定」中**关闭模拟器自带的 Root 权限**，将网络恢复为默认 **NAT 模式**，仅保留 **ADB 調試** 开启。
+> **模拟器设置要求**：底层框架部署完成后，请在 MuMu「设备设置」中**关闭模拟器自带的 Root 权限**，将网络恢复为默认 **NAT 模式**，仅保留 **ADB 调试** 开启。
+>
+> **一键修复/重装 Magisk（更新 MuMu 后失效时）**：可直接点击控制台中的 **「修复 Magisk」**（或运行 `.\tools\Run-MagiskSetup.ps1`），脚本会自动定位本机 `adb.exe` 并自动读取当前 MuMu 桥接 IP 预填到默认选项，免去手动配置 `-AdbPath` 与手查 IP 的麻烦。
 
 ---
 
@@ -73,13 +79,17 @@ CZN-Speed/
 ├── controller_native.py                # 核心控制器：实例发现、动态引擎布局解析、procfs 探测、su 会话管理与故障记录
 ├── engine_layout.py                    # libssr.so ELF64 ARM64 动态符号与偏移自动解析器（不锁游戏版本）
 ├── runtime_session.py                  # 多 MuMu 路径/自定义目录识别、Magisk/内置 su 封装与临时目录清理
-├── gui.py                              # CustomTkinter 暗色控制台界面、断连保护与 Win32 全局热键监听
-├── test_refactor.py                    # 端口发现、procfs 探测、日志轮转与会话清理单元测试
+├── gui.py                              # CustomTkinter 暗色控制台界面（四语切换、断连保护、赞赏弹窗与热键）
+├── i18n.py                             # 简体中文 / 繁體中文 / English / 日本語 本地化词典与配置读写
+├── test_refactor.py                    # 端口发现、动态布局、procfs 探测、日志轮转与会话清理单元测试
 ├── requirements.txt                    # Python 依赖声明（customtkinter）
+├── assets/
+│   └── donate_qr.png                   # 微信赞赏码（控制面板内置）
 ├── native/
 │   ├── native_clock.c                  # Android 端底层变速辅助程序完整 C11 源码
 │   └── build.ps1                       # 使用 Zig 静态交叉编译并刷新 SHA-256 的构建脚本
 └── tools/
+    ├── Run-MagiskSetup.ps1             # 一键 Magisk 修复/安装引导（自动定位 ADB 与桥接 IP）
     ├── native-clock                    # 由 native/native_clock.c 编译生成的 x86_64 静态二进制
     └── native-clock.sha256             # 辅助程序完整性校验摘要
 ```
@@ -113,6 +123,11 @@ zig build-exe -target x86_64-linux-musl -lc -O ReleaseFast -static -fstrip -j4 -
 ---
 
 ## 更新日志
+
+### v3.9 (2026-12-22)
+- **四语界面与四语文档**：新增 `i18n.py`，控制台支持 **简体中文 / 繁體中文 / English / 日本語** 实时切换并持久化保存；新增繁中、英文、日语完整 README。
+- **一键 Magisk 修复引导**：新增 `tools/Run-MagiskSetup.ps1` 与控制台 **「修复 Magisk」** 按钮，自动定位 `adb.exe` 并自动检测 MuMu 桥接 IP 预填到 `mumu_magisk_lsposed_oneclick` 配置中；启动检测到 Root/Magisk 失效时自动弹窗引导一键修复。
+- **内置赞赏支持**：裁剪高清圆形微信赞赏码至 `assets/donate_qr.png`，控制台新增 **「赞赏支持」** 弹窗入口。
 
 ### v3.8 (2026-12-21)
 - **Auto-Guard 弹窗防卡死保护（零注入）**：`native/native_clock.c` 外部只读节点扫描（复用 `v3.7` 动态偏移，兼容国际服/国服与 MuMu 12/15）新增选卡/灵光一闪/剧情选项容器活跃子节点检测（`__123_HandCardSelectUI`、`__167_CardSelectDetail`、`__166_StorySelect`）及灵光一闪/选卡弹窗、小游戏（`rhythm_game`、`tycoon_rooty`）节点识别，触发时瞬时降回 `1.0×` 原速防卡牌不显示和按钮卡死，关闭弹窗后自动恢复设定倍率。
@@ -157,3 +172,11 @@ zig build-exe -target x86_64-linux-musl -lc -O ReleaseFast -static -fstrip -j4 -
 ### v3.2
 - 升级 CustomTkinter 暗色主题控制台界面，支持实时状态显示、档位高亮与 Win32 全局热键。
 - 完善 Magisk `su` 授权文档与一键桌面快捷方式生成脚本。
+
+---
+
+## 赞赏支持
+
+<p align="center">
+  <img src="assets/donate_qr.png" alt="微信赞赏码" width="220" />
+</p>

@@ -1,0 +1,218 @@
+"""4-language localization (zh_CN, zh_TW, en, ja) for CZN-Speed GUI."""
+import json
+from pathlib import Path
+
+CONFIG_PATH = Path(__file__).resolve().parent / 'mumu-config.json'
+
+LANG_CHOICES = [
+    ('zh_CN', '简体中文'),
+    ('zh_TW', '繁體中文'),
+    ('en', 'English'),
+    ('ja', '日本語'),
+]
+LABEL_TO_CODE = {label: code for code, label in LANG_CHOICES}
+CODE_TO_LABEL = {code: label for code, label in LANG_CHOICES}
+
+STRINGS = {
+    'zh_CN': {
+        'window_title': 'CZN-Speed · 卡厄思外部倍速控制台 v3.9',
+        'header_title': '卡厄思梦境 · 外部倍速控制台',
+        'region_global': '国际服',
+        'region_cn': '国服',
+        'subtitle': '端口 {serial}  |  su Root 授权  |  零注入 · 后台/联机自动恢复',
+        'btn_mumu_dir': '指定 MuMu 目录',
+        'btn_magisk': '修复 Magisk',
+        'btn_donate': '赞赏支持',
+        'scene_waiting': '● 等待进入游戏场景',
+        'scene_bg': '● 游戏处于后台（已自动恢复原速）',
+        'scene_coop': '● 联机模式（已自动恢复原速）',
+        'scene_guard': '● 选卡 / 灵光一闪保护中（已自动降 1×）',
+        'scene_battle': '● 战斗 / 演出场景运行中',
+        'scene_event': '● 事件 / 界面场景运行中',
+        'scene_disconnected': '● 连接异常，已停止控制',
+        'sched_count': '已调整调度器：{n} 个',
+        'mult_1x': '当前额外倍率：1.0×（原始流速）',
+        'mult_nx': '当前额外倍率：{fac:g}×（叠加内置 2× 为 {total:g}×）',
+        'tip_default': '日常推图建议优先使用 1.5×，结算或抽卡前可按 Alt+1 切回原速。',
+        'tip_error': '状态提示：{err}',
+        'tip_disconnected': '{err}（已停止自动查询并保留现场日志，请关闭控制台后重试）',
+        'ctrl_title': '快捷倍率切换（支持局内全局热键，最高额外 10.0×）',
+        'slider_label': '精细滑块：{val:g}×',
+        'preset_1': '原速 1.0×',
+        'preset_1_5': '额外 1.5×',
+        'preset_2': '额外 2.0×',
+        'preset_5': '额外 5.0×',
+        'preset_10': '最高 10×',
+        'guard_switch': '弹窗防卡死保护（灵光一闪 / 选卡 / 剧情选项 / 小游戏自动降 1×）',
+        'hotkey_ok': '全局热键：Alt+1 原速 · Alt+2 1.5× · Alt+3 2× · Alt+4 5× · Alt+5 10×',
+        'hotkey_err': '热键注册异常：{errs}',
+        'footer_note': '安全保护：切出窗口/联机/选卡自动恢复原速，关闭控制台自动清理临时会话。',
+        'pick_mumu_title': '选择自定义 MuMu 安装目录（如 MuMuPlayer / nx_main / shell）',
+        'pick_mumu_ok_title': '已保存 MuMu 目录',
+        'pick_mumu_ok_msg': '已保存自定义 ADB 路径：\n{path}\n\n下次启动控制台将优先使用该目录。',
+        'pick_mumu_err_title': '路径无效',
+        'donate_title': '赞赏支持 · CZN-Speed',
+        'donate_desc': '如果本工具对你有帮助，欢迎微信扫码赞赏支持维护开发！',
+        'donate_missing': '未找到赞赏码图片：assets/donate_qr.png',
+        'donate_close': '关闭',
+    },
+    'zh_TW': {
+        'window_title': 'CZN-Speed · 卡厄思外部倍速控制台 v3.9',
+        'header_title': '卡厄思夢境 · 外部倍速控制台',
+        'region_global': '國際服',
+        'region_cn': '陸服',
+        'subtitle': '連接埠 {serial}  |  su Root 授權  |  零注入 · 背景/連線自動恢復',
+        'btn_mumu_dir': '指定 MuMu 目錄',
+        'btn_magisk': '修復 Magisk',
+        'btn_donate': '贊賞支持',
+        'scene_waiting': '● 等待進入遊戲場景',
+        'scene_bg': '● 遊戲處於背景（已自動恢復原速）',
+        'scene_coop': '● 連線模式（已自動恢復原速）',
+        'scene_guard': '● 選卡 / 靈光一閃保護中（已自動降 1×）',
+        'scene_battle': '● 戰鬥 / 演出場景執行中',
+        'scene_event': '● 事件 / 介面場景執行中',
+        'scene_disconnected': '● 連線異常，已停止控制',
+        'sched_count': '已調整排程器：{n} 個',
+        'mult_1x': '目前額外倍率：1.0×（原始流速）',
+        'mult_nx': '目前額外倍率：{fac:g}×（疊加內建 2× 為 {total:g}×）',
+        'tip_default': '日常推圖建議優先使用 1.5×，結算或抽卡前可按 Alt+1 切回原速。',
+        'tip_error': '狀態提示：{err}',
+        'tip_disconnected': '{err}（已停止自動查詢並保留現場日誌，請關閉控制台後重試）',
+        'ctrl_title': '快捷倍率切換（支援局內全域熱鍵，最高額外 10.0×）',
+        'slider_label': '精細滑桿：{val:g}×',
+        'preset_1': '原速 1.0×',
+        'preset_1_5': '額外 1.5×',
+        'preset_2': '額外 2.0×',
+        'preset_5': '額外 5.0×',
+        'preset_10': '最高 10×',
+        'guard_switch': '彈窗防卡死保護（靈光一閃 / 選卡 / 劇情選項 / 小遊戲自動降 1×）',
+        'hotkey_ok': '全域熱鍵：Alt+1 原速 · Alt+2 1.5× · Alt+3 2× · Alt+4 5× · Alt+5 10×',
+        'hotkey_err': '熱鍵註冊異常：{errs}',
+        'footer_note': '安全保護：切出視窗/連線/選卡自動恢復原速，關閉控制台自動清理暫存工作階段。',
+        'pick_mumu_title': '選擇自訂 MuMu 安裝目錄（如 MuMuPlayer / nx_main / shell）',
+        'pick_mumu_ok_title': '已儲存 MuMu 目錄',
+        'pick_mumu_ok_msg': '已儲存自訂 ADB 路徑：\n{path}\n\n下次啟動控制台將優先使用該目錄。',
+        'pick_mumu_err_title': '路徑無效',
+        'donate_title': '贊賞支持 · CZN-Speed',
+        'donate_desc': '如果本工具對你有幫助，歡迎使用微信掃碼贊賞支持持續維護！',
+        'donate_missing': '找不到贊賞碼圖片：assets/donate_qr.png',
+        'donate_close': '關閉',
+    },
+    'en': {
+        'window_title': 'CZN-Speed · External Speed Console v3.9',
+        'header_title': 'Chaos Zero Nightmare · Speed Console',
+        'region_global': 'Global',
+        'region_cn': 'CN',
+        'subtitle': 'Port {serial}  |  su Root  |  Zero-Injection · Auto-Restore',
+        'btn_mumu_dir': 'MuMu Dir',
+        'btn_magisk': 'Fix Magisk',
+        'btn_donate': 'Support',
+        'scene_waiting': '● Waiting for game content scene',
+        'scene_bg': '● Game in background (restored to 1×)',
+        'scene_coop': '● Co-Op mode detected (restored to 1×)',
+        'scene_guard': '● Card Select / Spark guard active (1×)',
+        'scene_battle': '● Battle / Cutscene active',
+        'scene_event': '● Event / UI scene active',
+        'scene_disconnected': '● Disconnected, control stopped',
+        'sched_count': 'Scaled Schedulers: {n}',
+        'mult_1x': 'Extra Multiplier: 1.0× (Vanilla)',
+        'mult_nx': 'Extra Multiplier: {fac:g}× (with in-game 2× = {total:g}×)',
+        'tip_default': 'Tip: 1.5× is recommended for daily farming. Press Alt+1 before gacha/settlement.',
+        'tip_error': 'Status: {err}',
+        'tip_disconnected': '{err} (Polling stopped & fault logged; close and restart console.)',
+        'ctrl_title': 'Quick Multiplier Presets (Global Hotkeys, up to 10.0×)',
+        'slider_label': 'Slider: {val:g}×',
+        'preset_1': '1.0× Base',
+        'preset_1_5': '1.5× Extra',
+        'preset_2': '2.0× Extra',
+        'preset_5': '5.0× Extra',
+        'preset_10': '10× Max',
+        'guard_switch': 'Popup Auto-Guard (drop to 1× during Spark / Card Select / Story / Minigame)',
+        'hotkey_ok': 'Hotkeys: Alt+1 1× · Alt+2 1.5× · Alt+3 2× · Alt+4 5× · Alt+5 10×',
+        'hotkey_err': 'Hotkey error: {errs}',
+        'footer_note': 'Safety: Auto-restores 1× in background/Co-Op/popups; cleans temp session on exit.',
+        'pick_mumu_title': 'Select MuMu Installation Folder (e.g. MuMuPlayer / nx_main / shell)',
+        'pick_mumu_ok_title': 'MuMu Path Saved',
+        'pick_mumu_ok_msg': 'Saved custom ADB path:\n{path}\n\nWill be preferred on next launch.',
+        'pick_mumu_err_title': 'Invalid Path',
+        'donate_title': 'Support CZN-Speed',
+        'donate_desc': 'If you find this project helpful, feel free to support via WeChat QR!',
+        'donate_missing': 'QR image not found: assets/donate_qr.png',
+        'donate_close': 'Close',
+    },
+    'ja': {
+        'window_title': 'CZN-Speed · 外部倍速コンソール v3.9',
+        'header_title': 'カオスゼロナイトメア · 外部倍速制御',
+        'region_global': 'グローバル版',
+        'region_cn': '中国版',
+        'subtitle': 'ポート {serial}  |  su Root  |  非注入・自動復帰対応',
+        'btn_mumu_dir': 'MuMu 場所',
+        'btn_magisk': 'Magisk 修復',
+        'btn_donate': '支援する',
+        'scene_waiting': '● ゲームシーン待機中',
+        'scene_bg': '● バックグラウンド中（自動で 1× に復帰）',
+        'scene_coop': '● 協力マルチプレイ中（自動で 1× に復帰）',
+        'scene_guard': '● カード選択 / 閃き保護中（自動で 1× に復帰）',
+        'scene_battle': '● 戦闘 / 演出シーン実行中',
+        'scene_event': '● イベント / UI シーン実行中',
+        'scene_disconnected': '● 接続異常のため制御を停止しました',
+        'sched_count': '適用スケジューラ：{n} 個',
+        'mult_1x': '現在の追加倍率：1.0×（通常速度）',
+        'mult_nx': '現在の追加倍率：{fac:g}×（ゲーム内 2× 併用時 {total:g}×）',
+        'tip_default': '周回は 1.5× 推奨。ガチャやリザルト前は Alt+1 で通常速度に戻せます。',
+        'tip_error': 'ステータス：{err}',
+        'tip_disconnected': '{err}（自動ポーリング停止・ログ保存済。閉じて再起動してください）',
+        'ctrl_title': 'クイック倍率切替（グローバルホットキー対応・最大 10.0×）',
+        'slider_label': 'スライダー：{val:g}×',
+        'preset_1': '通常 1.0×',
+        'preset_1_5': '追加 1.5×',
+        'preset_2': '追加 2.0×',
+        'preset_5': '追加 5.0×',
+        'preset_10': '最大 10×',
+        'guard_switch': 'ポップアップ保護（閃き / カード選択 / 選択肢 / ミニゲーム時に自動で 1×）',
+        'hotkey_ok': 'ホットキー：Alt+1 1× · Alt+2 1.5× · Alt+3 2× · Alt+4 5× · Alt+5 10×',
+        'hotkey_err': 'ホットキー登録失敗：{errs}',
+        'footer_note': '安全保護：非アクティブ/マルチ/選択画面で自動復帰し、終了時に一時ファイルを削除します。',
+        'pick_mumu_title': 'MuMu インストール先フォルダを選択（MuMuPlayer / nx_main / shell）',
+        'pick_mumu_ok_title': 'MuMu パスを保存しました',
+        'pick_mumu_ok_msg': 'カスタム ADB パスを保存しました：\n{path}\n\n次回起動時から優先使用されます。',
+        'pick_mumu_err_title': '無効なパス',
+        'donate_title': 'CZN-Speed を支援',
+        'donate_desc': 'お役に立ちましたら、WeChat の QR コードよりご支援いただけると嬉しいです！',
+        'donate_missing': 'QR 画像が見つかりません：assets/donate_qr.png',
+        'donate_close': '閉じる',
+    },
+}
+
+
+def load_language() -> str:
+    if CONFIG_PATH.exists():
+        try:
+            data = json.loads(CONFIG_PATH.read_text(encoding='utf-8'))
+            lang = data.get('lang', '') if isinstance(data, dict) else ''
+            if lang in STRINGS:
+                return lang
+        except (OSError, ValueError):
+            pass
+    return 'zh_CN'
+
+
+def save_language(lang: str) -> None:
+    if lang not in STRINGS:
+        return
+    data = {}
+    if CONFIG_PATH.exists():
+        try:
+            loaded = json.loads(CONFIG_PATH.read_text(encoding='utf-8'))
+            if isinstance(loaded, dict):
+                data = loaded
+        except (OSError, ValueError):
+            pass
+    data['lang'] = lang
+    CONFIG_PATH.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding='utf-8')
+
+
+def tr(lang: str, key: str, **kwargs) -> str:
+    table = STRINGS.get(lang, STRINGS['zh_CN'])
+    template = table.get(key, STRINGS['zh_CN'].get(key, key))
+    return template.format(**kwargs) if kwargs else template

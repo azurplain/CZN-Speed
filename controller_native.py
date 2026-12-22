@@ -337,6 +337,12 @@ def _prompt_mumu_dir_and_retry(err_msg):
     finally:
         w.destroy()
 
+def _launch_magisk_helper():
+    script=ROOT/'tools'/'Run-MagiskSetup.ps1'
+    if not script.exists():return False
+    subprocess.Popen(['powershell.exe','-NoProfile','-ExecutionPolicy','Bypass','-NoExit','-File',str(script)],creationflags=subprocess.CREATE_NEW_CONSOLE)
+    return True
+
 if __name__=='__main__':
     import sys
     try:main()
@@ -348,8 +354,14 @@ if __name__=='__main__':
                 try:main();sys.exit(0)
                 except Exception as e2:
                     (ROOT/'evidence/native-last-error.txt').write_text(str(e2),encoding='utf-8')
-                    e=e2
+                    e=e2;msg=str(e2)
             import tkinter as tk
             from tkinter import messagebox
-            w=tk.Tk();w.withdraw();messagebox.showerror('外部倍速控制启动失败',str(e));w.destroy()
+            w=tk.Tk();w.withdraw()
+            if 'Root (su) unavailable' in msg:
+                if messagebox.askyesno('未检测到 Root / Magisk',f'{msg}\n\n如果刚更新了 MuMu 导致 Magisk 失效，是否现在启动「一键修复 Magisk」工具（自动配置 ADB 与桥接 IP）？'):
+                    _launch_magisk_helper()
+            else:
+                messagebox.showerror('外部倍速控制启动失败',str(e))
+            w.destroy()
         raise
