@@ -50,7 +50,7 @@
 ## 安装与使用方法
 
 ### 方式 A：下载开箱即用 EXE 便携包（推荐，无需安装 Python）
-1. 前往 [Releases](https://github.com/azurplain/CZN-Speed/releases/latest) 下载便携压缩包（`CZN-Speed-v4.1.3-win64.zip`）并解压到任意目录。
+1. 前往 [Releases](https://github.com/azurplain/CZN-Speed/releases/latest) 下载便携压缩包（`CZN-Speed-v4.1.4-win64.zip`）并解压到任意目录。
 2. **随时双击 `CZN-Speed.exe` 即可打开控制台**（无需先启动游戏！）：新用户可直接点击 **「安装/修复 Magisk」** 或 **「指定 MuMu 目录」**；后台每 2.5 秒自动搜索 MuMu 12 / 15 中的《卡厄思梦境》进程，进入游戏后自动连接上线；断连后也可点击 **「重新搜索」** 一键重连，无需重启软件。
 
 ### 方式 B：从源码运行
@@ -125,6 +125,9 @@ zig build-exe -target x86_64-linux-musl -lc -O ReleaseFast -static -fstrip -j4 -
 ---
 
 ## 更新日志
+
+### v4.1.4 (2026-12-22)
+- **修复断连后点击「重新搜索」无法消费连接结果的 Bug**：修正 `gui.py` 中 `search_loop()` 首次连接成功后提前 `return` 导致后续点击「重新搜索」停在搜索中的问题，现在断连/切换网络模式后无需重启控制台，点击「重新搜索」即可直接重连。
 
 ### v4.1.3 (2026-12-22)
 - **支持 MuMu 网络桥接模式（局域网 IP:5555）自动发现游戏**：`runtime_session.py` 同时合并 `MuMuManager` 与 `adb devices` 中的所有在线 `IP:PORT` 设备（不再仅限 `127.0.0.1`），自动读取 `ro.build.version.release` 补全安卓版本并通过 `/proc/sys/kernel/random/boot_id` 对同一实例去重，开启桥接模式时也能直接找到并加速游戏。

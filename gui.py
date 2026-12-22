@@ -649,13 +649,13 @@ def gui(c):
                         except Exception:
                             pass
                     window.after(100, poll)
-                    return
+                    break
                 else:
                     connect_err = msg
                     next_search_at = time.monotonic() + SEARCH_INTERVAL_SEC
                     scene_badge.configure(text=t('scene_searching'), text_color=WARN_COLOR)
                     error_label.configure(text=msg, text_color=WARN_COLOR)
-            if not connect_busy and time.monotonic() >= next_search_at:
+            if mode == 'searching' and not connect_busy and time.monotonic() >= next_search_at:
                 trigger_connect_attempt()
         window.after(250, search_loop)
 

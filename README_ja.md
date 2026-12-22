@@ -26,7 +26,7 @@
 ## クイックスタート
 
 ### 方法 A：ポータブル EXE 版を使う（推奨・Python 不要）
-1. [Releases](https://github.com/azurplain/CZN-Speed/releases/latest) から `CZN-Speed-v4.1.3-win64.zip` をダウンロードして任意のフォルダに展開します。
+1. [Releases](https://github.com/azurplain/CZN-Speed/releases/latest) から `CZN-Speed-v4.1.4-win64.zip` をダウンロードして任意のフォルダに展開します。
 2. MuMu Player 12 / 15 でゲーム（グローバル版 / 中国版）を起動し、**`CZN-Speed.exe`** をダブルクリックするだけです。
 3. **Magisk 導入・修復ツール同梱**：[mumu_magisk_lsposed_oneclick](https://github.com/Bascter-Main/mumu_magisk_lsposed_oneclick) を `tools/` 内に同梱済み（別途ダウンロード不要）。コンソールの **「Magisk 導入/修復」**（または `.\tools\Run-MagiskSetup.ps1`）を実行すると、選択言語で事前チェックリストを表示し、`adb.exe` とブリッジ IP を自動検出します。
 
