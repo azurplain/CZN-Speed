@@ -148,7 +148,7 @@ def gui(c):
         script = ROOT / 'tools' / 'Run-MagiskSetup.ps1'
         if script.exists():
             subprocess.Popen(
-                ['powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-NoExit', '-File', str(script)],
+                ['powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-NoExit', '-File', str(script), '-Lang', lang],
                 creationflags=subprocess.CREATE_NEW_CONSOLE,
             )
 

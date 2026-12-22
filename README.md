@@ -50,7 +50,7 @@
 ## 安装与使用方法
 
 ### 方式 A：下载开箱即用 EXE 便携包（推荐，无需安装 Python）
-1. 前往 [Releases](https://github.com/azurplain/CZN-Speed/releases/latest) 下载 `CZN-Speed-v4.0-win64.zip` 并解压到任意目录。
+1. 前往 [Releases](https://github.com/azurplain/CZN-Speed/releases/latest) 下载便携压缩包（`CZN-Speed-v4.0.1-win64.zip`）并解压到任意目录。
 2. 启动 MuMu 模拟器 12 / 15 并打开《卡厄思梦境》，直接双击 **`CZN-Speed.exe`** 即可使用（内置 `mumu_magisk_lsposed_oneclick`，如需首次安装或修复 Magisk，点击控制台 **「安装/修复 Magisk」** 即可，无需额外下载）。
 
 ### 方式 B：从源码运行
@@ -125,6 +125,10 @@ zig build-exe -target x86_64-linux-musl -lc -O ReleaseFast -static -fstrip -j4 -
 ---
 
 ## 更新日志
+
+### v4.0.1 (2026-12-22)
+- **优化 Magisk 安装/修复引导体验**：`tools/Run-MagiskSetup.ps1` 将前置准备清单提前到环境检查之前输出，避免尚未配置 ADB/桥接时直接报错看不到说明；同时跟随控制台语言切换自动输出对应五语提示，并优化桥接 IP 检测（过滤 `172.19.*` / `198.18.*` 等虚拟网卡网段，优先匹配 `eth0`/`wlan0`）。
+- **同步更新五语 README**：繁中、英文、日语、韩语 README 同步补充 EXE 便携包下载方式、内置 `mumu_magisk_lsposed_oneclick` 及本地打包说明。
 
 ### v4.0 (2026-12-22)
 - **开箱即用 EXE 便携发行包**：新增 `build_release.ps1`（PyInstaller `--onedir`），随 Release 直接发行 `CZN-Speed-v4.0-win64.zip`，解压后双击 **`CZN-Speed.exe`** 即可运行，无需安装 Python 或配置环境。

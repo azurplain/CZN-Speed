@@ -25,9 +25,15 @@
 
 ## クイックスタート
 
-1. **動作環境**：Windows 10/11、Python 3.12+、Root 有効化済みの MuMu 12 / 15（内蔵 Root または [Magisk + NeoZygisk + Enforce DenyList](https://github.com/Bascter-Main/mumu_magisk_lsposed_oneclick)）。
-2. **起動**：MuMu でゲームを起動後、`启动倍速控制台.bat`（または `Start-Speed.ps1`）を実行します。
-3. **ホットキー**：`Alt+1`（`1.0×`） / `Alt+2`（`1.5×`） / `Alt+3`（`2.0×`） / `Alt+4`（`5.0×`） / `Alt+5`（`10.0×`）。
+### 方法 A：ポータブル EXE 版を使う（推奨・Python 不要）
+1. [Releases](https://github.com/azurplain/CZN-Speed/releases/latest) から `CZN-Speed-v4.0.1-win64.zip` をダウンロードして任意のフォルダに展開します。
+2. MuMu Player 12 / 15 でゲーム（グローバル版 / 中国版）を起動し、**`CZN-Speed.exe`** をダブルクリックするだけです。
+3. **Magisk 導入・修復ツール同梱**：[mumu_magisk_lsposed_oneclick](https://github.com/Bascter-Main/mumu_magisk_lsposed_oneclick) を `tools/` 内に同梱済み（別途ダウンロード不要）。コンソールの **「Magisk 導入/修復」**（または `.\tools\Run-MagiskSetup.ps1`）を実行すると、選択言語で事前チェックリストを表示し、`adb.exe` とブリッジ IP を自動検出します。
+
+### 方法 B：ソースから実行・ビルド
+1. 動作環境：Windows 10/11、Python 3.12+。`启动倍速控制台.bat` または `Start-Speed.ps1` で起動できます。
+2. ポータブル EXE をローカルでビルド：`.\build_release.ps1` を実行します。
+3. ホットキー：`Alt+1`（`1.0×`） / `Alt+2`（`1.5×`） / `Alt+3`（`2.0×`） / `Alt+4`（`5.0×`） / `Alt+5`（`10.0×`）。
 
 ---
 

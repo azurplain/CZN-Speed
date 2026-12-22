@@ -24,9 +24,14 @@
 
 ## 快速開始
 
-1. **PC 環境**：Windows 10/11、Python 3.12+、MuMu 模擬器 12 / 15（已開啟內建 Root 或安裝 [Magisk + NeoZygisk + 強制黑名單](https://github.com/Bascter-Main/mumu_magisk_lsposed_oneclick)）。
-2. **啟動**：開啟模擬器並進入《卡厄思夢境》（國際服或陸服），雙擊 **`啟動倍速控制台.bat`**（或右鍵執行 **`創建桌面快捷方式.ps1`** 建立桌面圖示）。
-3. **Magisk 修復**：若更新 MuMu 導致 Magisk 失效，可點擊控制台 **「修復 Magisk」** 或執行 `.\tools\Run-MagiskSetup.ps1`，腳本會自動帶入 `adb.exe` 並預填模擬器橋接 IP。
+### 方式 A：下載開箱即用 EXE 便攜包（推薦，免安裝 Python）
+1. 前往 [Releases](https://github.com/azurplain/CZN-Speed/releases/latest) 下載便攜壓縮包（`CZN-Speed-v4.0.1-win64.zip`）並解壓至任意目錄。
+2. 啟動 MuMu 模擬器 12 / 15 並進入《卡厄思夢境》（國際服或陸服），直接雙擊 **`CZN-Speed.exe`** 即可使用。
+3. **內建一鍵安裝/修復 Magisk**：專案已直接內建 [mumu_magisk_lsposed_oneclick](https://github.com/Bascter-Main/mumu_magisk_lsposed_oneclick)（無需額外下載）；點擊控制台 **「安裝/修復 Magisk」** 或執行 `.\tools\Run-MagiskSetup.ps1`，會依目前介面語言顯示前置清單、自動定位 `adb.exe` 並自動偵測橋接 IP。
+
+### 方式 B：從原始碼執行與自行打包
+1. PC 環境：Windows 10/11、Python 3.12+；雙擊 **`启动倍速控制台.bat`** 或右鍵執行 **`创建桌面快捷方式.ps1`**。
+2. 自行打包 EXE 便攜包：執行 `.\build_release.ps1`。
 
 ### 快捷鍵
 

@@ -25,9 +25,15 @@
 
 ## 빠른 시작
 
-1. **요구 환경**: Windows 10/11, Python 3.12+, Root가 활성화된 MuMu 12 / 15(내장 Root 또는 [Magisk + NeoZygisk + DenyList](https://github.com/Bascter-Main/mumu_magisk_lsposed_oneclick)).
-2. **실행**: MuMu에서 게임을 켠 뒤 `启动倍速控制台.bat`(또는 `Start-Speed.ps1`)을 실행합니다.
-3. **단축키**: `Alt+1` (`1.0×`) / `Alt+2` (`1.5×`) / `Alt+3` (`2.0×`) / `Alt+4` (`5.0×`) / `Alt+5` (`10.0×`).
+### 방법 A: 포터블 EXE 패키지 사용 (권장, Python 설치 불필요)
+1. [Releases](https://github.com/azurplain/CZN-Speed/releases/latest)에서 `CZN-Speed-v4.0.1-win64.zip`을 다운로드해 원하는 폴더에 압축 해제합니다.
+2. MuMu Player 12 / 15에서 게임(글로벌/중국 서버)을 실행한 뒤 **`CZN-Speed.exe`**를 더블클릭하면 바로 사용할 수 있습니다.
+3. **Magisk 설치/복구 도구 내장**: [mumu_magisk_lsposed_oneclick](https://github.com/Bascter-Main/mumu_magisk_lsposed_oneclick)이 `tools/`에 기본 내장되어 있어 별도 다운로드가 필요 없습니다. 콘솔의 **「Magisk 설치/복구」**(또는 `.\tools\Run-MagiskSetup.ps1`)를 실행하면 선택한 언어로 사전 확인 사항을 안내하고 `adb.exe` 및 브리지 IP를 자동 감지합니다.
+
+### 방법 B: 소스에서 실행 및 로컬 빌드
+1. 요구 환경: Windows 10/11, Python 3.12+. `启动倍速控制台.bat` 또는 `Start-Speed.ps1`로 실행합니다.
+2. 포터블 EXE 직접 빌드: `.\build_release.ps1`을 실행합니다.
+3. 단축키: `Alt+1` (`1.0×`) / `Alt+2` (`1.5×`) / `Alt+3` (`2.0×`) / `Alt+4` (`5.0×`) / `Alt+5` (`10.0×`).
 
 ---
 

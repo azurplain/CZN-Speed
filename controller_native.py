@@ -340,7 +340,8 @@ def _prompt_mumu_dir_and_retry(err_msg):
 def _launch_magisk_helper():
     script=ROOT/'tools'/'Run-MagiskSetup.ps1'
     if not script.exists():return False
-    subprocess.Popen(['powershell.exe','-NoProfile','-ExecutionPolicy','Bypass','-NoExit','-File',str(script)],creationflags=subprocess.CREATE_NEW_CONSOLE)
+    import i18n
+    subprocess.Popen(['powershell.exe','-NoProfile','-ExecutionPolicy','Bypass','-NoExit','-File',str(script),'-Lang',i18n.load_language()],creationflags=subprocess.CREATE_NEW_CONSOLE)
     return True
 
 if __name__=='__main__':
