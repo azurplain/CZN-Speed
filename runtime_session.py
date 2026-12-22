@@ -102,23 +102,44 @@ def detect_target_instance(package_names) -> str:
                 if 0<port<65536:
                     candidates[f'127.0.0.1:{port}']=(str(row.get('index','?')),ver_major,adb_path,mgr_path)
         except (OSError,ValueError,subprocess.TimeoutExpired) as e:errors.append(str(e))
-    if not candidates:
-        errors=[]
-        result=run([ADB,'devices'])
-        if result.returncode:raise RuntimeError('Unable to enumerate ADB devices: '+result.stderr.strip())
-        for line in result.stdout.splitlines():
-            parts=line.split()
-            if len(parts)==2 and parts[1]=='device' and re.fullmatch(r'127\.0\.0\.1:\d+',parts[0]):
-                candidates[parts[0]]=('?','?',ADB,MANAGER)
-    matches=[]
+    if not candidates:errors=[]
+    try:
+        dev_res=run([ADB,'devices'])
+        if dev_res.returncode==0:
+            for line in dev_res.stdout.splitlines():
+                parts=line.split()
+                if len(parts)==2 and parts[1]=='device' and re.fullmatch(r'\d+(?:\.\d+){3}:\d+',parts[0]):
+                    if parts[0] not in candidates:
+                        candidates[parts[0]]=('?','?',ADB,MANAGER)
+        elif not candidates:
+            raise RuntimeError('Unable to enumerate ADB devices: '+dev_res.stderr.strip())
+    except (OSError,subprocess.TimeoutExpired) as e:
+        if not candidates:raise RuntimeError('Unable to enumerate ADB devices: '+str(e)) from None
+    matches=[]; seen_boot_ids=set()
     for serial,(index,ver_major,adb_path,mgr_path) in candidates.items():
         try:
-            run([adb_path,'connect',serial])
+            if serial.startswith('127.0.0.1:'):
+                conn=run([adb_path,'connect',serial],timeout=4)
+                conn_msg=(conn.stdout+' '+conn.stderr).lower()
+                if 'unable to connect' in conn_msg or 'cannot connect' in conn_msg or 'refused' in conn_msg:
+                    continue
             for pkg in packages:
                 result=run([adb_path,'-s',serial,'shell','pidof',pkg],timeout=4)
                 if result.returncode==0 and re.fullmatch(r'\d+(?:\s+\d+)*',result.stdout.strip()):
+                    boot_res=run([adb_path,'-s',serial,'shell','cat','/proc/sys/kernel/random/boot_id'],timeout=3)
+                    boot_id=boot_res.stdout.strip() if boot_res.returncode==0 else ''
+                    if boot_id and boot_id in seen_boot_ids:
+                        break
+                    if boot_id:seen_boot_ids.add(boot_id)
+                    if ver_major=='?':
+                        v_res=run([adb_path,'-s',serial,'shell','getprop','ro.build.version.release'],timeout=3)
+                        if v_res.returncode==0 and v_res.stdout.strip():
+                            ver_major=v_res.stdout.strip().split('.')[0]
                     matches.append((serial,index,ver_major,adb_path,mgr_path,pkg))
                 elif result.returncode not in (0,1) or result.stderr.strip():
+                    err_low=result.stderr.strip().lower()
+                    if 'device offline' in err_low or 'not found' in err_low:
+                        continue
                     errors.append(serial+': '+result.stderr.strip())
         except (OSError,subprocess.TimeoutExpired) as e:errors.append(serial+': '+str(e))
     if len(matches)>1:raise RuntimeError('Multiple MuMu instances are running the game: '+', '.join(f'{s} ({p})' for s,_,_,_,_,p in matches)+'. Close the game in all but one instance.')

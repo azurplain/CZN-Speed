@@ -25,7 +25,7 @@
 ## 快速開始
 
 ### 方式 A：下載開箱即用 EXE 便攜包（推薦，免安裝 Python）
-1. 前往 [Releases](https://github.com/azurplain/CZN-Speed/releases/latest) 下載便攜壓縮包（`CZN-Speed-v4.1.2-win64.zip`）並解壓至任意目錄。
+1. 前往 [Releases](https://github.com/azurplain/CZN-Speed/releases/latest) 下載便攜壓縮包（`CZN-Speed-v4.1.3-win64.zip`）並解壓至任意目錄。
 2. 啟動 MuMu 模擬器 12 / 15 並進入《卡厄思夢境》（國際服或陸服），直接雙擊 **`CZN-Speed.exe`** 即可使用。
 3. **內建一鍵安裝/修復 Magisk**：專案已直接內建 [mumu_magisk_lsposed_oneclick](https://github.com/Bascter-Main/mumu_magisk_lsposed_oneclick)（無需額外下載）；點擊控制台 **「安裝/修復 Magisk」** 或執行 `.\tools\Run-MagiskSetup.ps1`，會依目前介面語言顯示前置清單、自動定位 `adb.exe` 並自動偵測橋接 IP。
 

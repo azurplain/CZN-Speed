@@ -44,6 +44,29 @@ class DetectionTests(unittest.TestCase):
    with self.assertRaisesRegex(RuntimeError,'No running'):r.detect_target_instance('game')
  def test_fallback(self):
   with self._run_sim([16416],['127.0.0.1:16416'],True):self.assertEqual(r.detect_target_instance('game'),'127.0.0.1:16416')
+ def test_bridge_mode_lan_ip_and_boot_id_dedup(self):
+  def run(args,timeout=10):
+   args=list(map(str,args));out='';err='';code=0
+   if 'info' in args:
+    out=json.dumps({'1':dict(adb_port=16416,index='1',is_android_started=True,android_version='12.0')})
+   elif 'devices' in args:
+    out='List of devices attached\n10.183.138.196:5555\tdevice\n'
+   elif 'connect' in args and '127.0.0.1:16416' in args:
+    out='cannot connect to 127.0.0.1:16416: connection refused'
+   elif 'pidof' in args and '10.183.138.196:5555' in args and args[-1]=='com.tencent.czn':
+    out='4650\n'
+   elif 'boot_id' in ' '.join(args):
+    out='boot-uuid-1\n'
+   elif 'ro.build.version.release' in args:
+    out='12\n'
+   else:
+    code=1
+   return SimpleNamespace(stdout=out,stderr=err,returncode=code)
+  fake_install=[(Path('adb.exe'),Path('MuMuManager.exe'))]
+  with patch.object(r,'run',side_effect=run),patch.object(r,'discover_mumu_installs',return_value=fake_install),patch.object(Path,'exists',return_value=True):
+   self.assertEqual(r.detect_target_instance(['com.smilegate.chaoszero.stove.google','com.tencent.czn']),'10.183.138.196:5555')
+   self.assertEqual(r.ANDROID_VERSION,'12')
+   self.assertEqual(r.TARGET_PACKAGE,'com.tencent.czn')
  def test_wrong_cleanup(self):
   r.SERIAL='127.0.0.1:16416'
   with self.assertRaisesRegex(RuntimeError,'different'):r.clean_owned({'serial':'127.0.0.1:16384'})
