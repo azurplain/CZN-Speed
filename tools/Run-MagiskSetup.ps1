@@ -194,21 +194,27 @@ function Detect-MuMuBridgeEndpoint {
     }
     if ($ports.Count -eq 0) { $ports = @(16384, 16385, 16416) }
 
-    foreach ($p in $ports) {
-        $serial = "127.0.0.1:$p"
-        & $AdbExe connect $serial *> $null
-        # Prefer eth0 / wlan0 real LAN IP and ignore loopback / NAT / tun virtual subnets
-        $out = & $AdbExe -s $serial shell "ip -4 -o addr show eth0 2>/dev/null; ip -4 -o addr show wlan0 2>/dev/null" 2>$null
-        if ($LASTEXITCODE -eq 0 -and $out) {
-            foreach ($line in ($out -split "`n")) {
-                if ($line -match 'inet\s+(\d+\.\d+\.\d+\.\d+)/') {
-                    $ip = $Matches[1]
-                    if ($ip -notlike '127.*' -and $ip -notlike '10.0.2.*' -and $ip -notlike '169.254.*' -and $ip -notlike '172.19.*' -and $ip -notlike '198.18.*') {
-                        return "$ip`:5555"
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        foreach ($p in $ports) {
+            $serial = "127.0.0.1:$p"
+            & $AdbExe connect $serial 2>&1 | Out-Null
+            # Prefer eth0 / wlan0 real LAN IP and ignore loopback / NAT / tun virtual subnets
+            $out = & $AdbExe -s $serial shell "ip -4 -o addr show eth0 2>/dev/null; ip -4 -o addr show wlan0 2>/dev/null" 2>$null
+            if ($LASTEXITCODE -eq 0 -and $out) {
+                foreach ($line in ($out -split "`n")) {
+                    if ($line -match 'inet\s+(\d+\.\d+\.\d+\.\d+)/') {
+                        $ip = $Matches[1]
+                        if ($ip -notlike '127.*' -and $ip -notlike '10.0.2.*' -and $ip -notlike '169.254.*' -and $ip -notlike '172.19.*' -and $ip -notlike '198.18.*') {
+                            return "$ip`:5555"
+                        }
                     }
                 }
             }
         }
+    } finally {
+        $ErrorActionPreference = $prevEap
     }
     return $null
 }

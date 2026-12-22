@@ -50,7 +50,7 @@
 ## 安装与使用方法
 
 ### 方式 A：下载开箱即用 EXE 便携包（推荐，无需安装 Python）
-1. 前往 [Releases](https://github.com/azurplain/CZN-Speed/releases/latest) 下载便携压缩包（`CZN-Speed-v4.1-win64.zip`）并解压到任意目录。
+1. 前往 [Releases](https://github.com/azurplain/CZN-Speed/releases/latest) 下载便携压缩包（`CZN-Speed-v4.1.1-win64.zip`）并解压到任意目录。
 2. **随时双击 `CZN-Speed.exe` 即可打开控制台**（无需先启动游戏！）：新用户可直接点击 **「安装/修复 Magisk」** 或 **「指定 MuMu 目录」**；后台每 2.5 秒自动搜索 MuMu 12 / 15 中的《卡厄思梦境》进程，进入游戏后自动连接上线；断连后也可点击 **「重新搜索」** 一键重连，无需重启软件。
 
 ### 方式 B：从源码运行
@@ -125,6 +125,9 @@ zig build-exe -target x86_64-linux-musl -lc -O ReleaseFast -static -fstrip -j4 -
 ---
 
 ## 更新日志
+
+### v4.1.1 (2026-12-22)
+- **修复 Windows PowerShell 5.1 下 ADB `device offline` 导致 `Run-MagiskSetup.ps1` 中断的 Bug**：在桥接 IP 自动检测块内临时切换 `$ErrorActionPreference = "Continue"`，避免 PowerShell 5.1 将 `adb.exe` 的 stderr（如离线实例）提升为终止性 `NativeCommandError`。
 
 ### v4.1 (2026-12-22)
 - **免先开游戏随时秒开控制台 + 后台自动寻游戏**：`Controller(auto_connect=False)` 支持未开游戏/未装 Magisk 时直接打开控制面板，方便新用户第一时间点击 **「安装/修复 Magisk」**、**「指定 MuMu 目录」** 或切换五语。
