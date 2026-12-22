@@ -72,17 +72,19 @@ def parse_proc_probe(output,expected_start_time):
 
 class Controller:
     backend='external'
-    def __init__(self):
+    def __init__(self,auto_connect=True):
         self.serial=None;self.process=None;self.owned=None;self.lock=None;self.responses=queue.Queue();self.last_status=None
         self.pid=None;self.start_time=None;self.last_query=None;self._fault_recorded=False;self.log=None
-        self.package=PACKAGE;self.profile=PROFILES[PACKAGE];self.android_version='?';self.layout=None;self.layout_mode='builtin'
+        self.package=PACKAGE;self.profile=PROFILES[PACKAGE];self.android_version='?';self.instance_index='?';self.game_version='--'
+        self.region_label=self.profile['label'];self.layout=None;self.layout_mode='builtin';self.connected=False
         (ROOT/'evidence').mkdir(exist_ok=True)
         self._open_log()
         self.lock=(ROOT/'controller.lock').open('a+b');self.lock.seek(0);self.lock.write(b'0');self.lock.flush();self.lock.seek(0)
         try:msvcrt.locking(self.lock.fileno(),msvcrt.LK_NBLCK,1)
         except OSError:raise RuntimeError('Another speed controller is already running')
-        try:self.connect()
-        except Exception:self.close();raise
+        if auto_connect:
+            try:self.connect()
+            except Exception:self.close();raise
 
     def _rotate_log_if_needed(self):
         if LOG_PATH.exists() and LOG_PATH.stat().st_size>=LOG_MAX_BYTES:
@@ -156,43 +158,50 @@ class Controller:
         return engine_layout.format_auto_spec(self.package,layout)
 
     def connect(self):
-        self.serial=transport.detect_target_instance(list(PROFILES.keys()))
-        self.instance_index=transport.INSTANCE_INDEX
-        self.android_version=transport.ANDROID_VERSION or '?'
-        self.package=transport.TARGET_PACKAGE or PACKAGE
-        self.profile=PROFILES[self.package]
-        self.region_label=self.profile['label']
-        verify_root()
-        for ledger in [STATE,NATIVE_STATE]:
-            if ledger.exists():
-                old=json.loads(ledger.read_text(encoding='utf-8'))
-                if old.get('serial') != self.serial:
-                    raise RuntimeError('Recovery ledger has a different or unknown instance; resolve it before starting: '+str(ledger))
-                clean_owned(old);ledger.unlink()
-        package=adb('shell','dumpsys','package',self.package)
-        version=re.search(r'versionName=([^\s]+)',package)
-        self.game_version=version.group(1) if version else 'unknown'
-        self.pid,self.start_time,maps,line=self.resolve_game_process(self.package)
-        self.base=line.split('-')[0]
-        remote_lib=line.split()[-1]
-        engine_hash=privileged('sha256sum',remote_lib).split()[0].lower()
-        helper_profile=self.resolve_engine_spec(remote_lib,engine_hash)
-        self.record('compatibility',{'region':self.profile['name'],'package':self.package,'android_version':self.android_version,'game_version':self.game_version,'engine_sha256':engine_hash,'layout_mode':self.layout_mode,'supported':True})
-        directory='/data/local/tmp/czn-session-'+secrets.token_hex(12)
-        binary=directory+'/cx-'+secrets.token_hex(6)
-        self.owned={'directory':directory,'binary':binary,'pid':None,'port':None,'serial':self.serial,'stage':'/data/local/tmp/czn-stage-'+secrets.token_hex(12)};self.save()
-        local=ROOT/'tools/native-clock'
-        expected=(ROOT/'tools/native-clock.sha256').read_text(encoding='ascii').strip()
-        with local.open('rb') as f:digest=hashlib.file_digest(f,'sha256').hexdigest()
-        if digest!=expected:raise RuntimeError('Helper checksum mismatch')
-        transport.stage_helper(local,self.owned)
-        self.process=subprocess.Popen(transport.su_command(transport.shlex.join([binary,str(self.pid),self.base,helper_profile])),stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,encoding='utf-8',bufsize=1,creationflags=subprocess.CREATE_NO_WINDOW)
-        def reader():
-            for line in self.process.stdout:self.responses.put(line)
-            self.responses.put(None)
-        threading.Thread(target=reader,daemon=True).start()
-        initial=self.response();self.owned['pid']=initial['helper_pid'];self.save()
-        self.record('connected',{'pid':self.pid,'region':self.profile['name'],'package':self.package,'android_version':self.android_version,'layout_mode':self.layout_mode,'backend':'external-process-vm','frida_named_maps_before':sum('frida' in l.lower() for l in maps.splitlines()),'helper_sha256':digest})
+        self.detach()
+        self.responses=queue.Queue();self.last_status=None;self._fault_recorded=False;self.last_query=None
+        try:
+            self.serial=transport.detect_target_instance(list(PROFILES.keys()))
+            self.instance_index=transport.INSTANCE_INDEX
+            self.android_version=transport.ANDROID_VERSION or '?'
+            self.package=transport.TARGET_PACKAGE or PACKAGE
+            self.profile=PROFILES[self.package]
+            self.region_label=self.profile['label']
+            verify_root()
+            for ledger in [STATE,NATIVE_STATE]:
+                if ledger.exists():
+                    old=json.loads(ledger.read_text(encoding='utf-8'))
+                    if old.get('serial') != self.serial:
+                        raise RuntimeError('Recovery ledger has a different or unknown instance; resolve it before starting: '+str(ledger))
+                    clean_owned(old);ledger.unlink()
+            package=adb('shell','dumpsys','package',self.package)
+            version=re.search(r'versionName=([^\s]+)',package)
+            self.game_version=version.group(1) if version else 'unknown'
+            self.pid,self.start_time,maps,line=self.resolve_game_process(self.package)
+            self.base=line.split('-')[0]
+            remote_lib=line.split()[-1]
+            engine_hash=privileged('sha256sum',remote_lib).split()[0].lower()
+            helper_profile=self.resolve_engine_spec(remote_lib,engine_hash)
+            self.record('compatibility',{'region':self.profile['name'],'package':self.package,'android_version':self.android_version,'game_version':self.game_version,'engine_sha256':engine_hash,'layout_mode':self.layout_mode,'supported':True})
+            directory='/data/local/tmp/czn-session-'+secrets.token_hex(12)
+            binary=directory+'/cx-'+secrets.token_hex(6)
+            self.owned={'directory':directory,'binary':binary,'pid':None,'port':None,'serial':self.serial,'stage':'/data/local/tmp/czn-stage-'+secrets.token_hex(12)};self.save()
+            local=ROOT/'tools/native-clock'
+            expected=(ROOT/'tools/native-clock.sha256').read_text(encoding='ascii').strip()
+            with local.open('rb') as f:digest=hashlib.file_digest(f,'sha256').hexdigest()
+            if digest!=expected:raise RuntimeError('Helper checksum mismatch')
+            transport.stage_helper(local,self.owned)
+            self.process=subprocess.Popen(transport.su_command(transport.shlex.join([binary,str(self.pid),self.base,helper_profile])),stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,encoding='utf-8',bufsize=1,creationflags=subprocess.CREATE_NO_WINDOW)
+            def reader():
+                for line in self.process.stdout:self.responses.put(line)
+                self.responses.put(None)
+            threading.Thread(target=reader,daemon=True).start()
+            initial=self.response();self.owned['pid']=initial['helper_pid'];self.save()
+            self.connected=True
+            self.record('connected',{'pid':self.pid,'region':self.profile['name'],'package':self.package,'android_version':self.android_version,'layout_mode':self.layout_mode,'backend':'external-process-vm','frida_named_maps_before':sum('frida' in l.lower() for l in maps.splitlines()),'helper_sha256':digest})
+        except Exception:
+            self.detach()
+            raise
 
     def response(self):
         try:line=self.responses.get(timeout=5)
@@ -282,25 +291,32 @@ class Controller:
     def set_guard(self,enabled):
         result=self.request('G '+str(int(bool(enabled))));self.record('guard',{'enabled':bool(enabled)});return result
 
+    def detach(self):
+        self.connected=False
+        if self.process:
+            if self.process.poll() is None:
+                try:self.record('restored',self.request('Q'))
+                except Exception as e:self.record('restore_error',str(e))
+                with contextlib.suppress(Exception):self.process.stdin.close()
+                try:self.process.wait(timeout=3)
+                except subprocess.TimeoutExpired:self.process.terminate()
+            for stream in [self.process.stdin,self.process.stdout,self.process.stderr]:
+                with contextlib.suppress(Exception):stream.close()
+            self.process=None
+        if self.owned:
+            with contextlib.suppress(Exception):clean_owned(self.owned)
+            if NATIVE_STATE.exists():
+                with contextlib.suppress(OSError):NATIVE_STATE.unlink()
+            self.owned=None
+            self.record('runtime_removed',True)
+
     def close(self):
         try:
-            if self.process:
-                if self.process.poll() is None:
-                    try:self.record('restored',self.request('Q'))
-                    except Exception as e:self.record('restore_error',str(e))
-                    with contextlib.suppress(Exception):self.process.stdin.close()
-                    try:self.process.wait(timeout=3)
-                    except subprocess.TimeoutExpired:self.process.terminate()
-                for stream in [self.process.stdin,self.process.stdout,self.process.stderr]:
-                    with contextlib.suppress(Exception):stream.close()
-            if self.owned:
-                clean_owned(self.owned)
-                if NATIVE_STATE.exists():NATIVE_STATE.unlink()
-                self.record('runtime_removed',True)
+            self.detach()
         finally:
             if self.lock:
                 with contextlib.suppress(Exception):self.lock.seek(0);msvcrt.locking(self.lock.fileno(),msvcrt.LK_UNLCK,1)
-                self.lock.close()
+                self.lock.close();self.lock=None
             if self.log and not self.log.closed:
                 self.log.close()
 
@@ -309,7 +325,7 @@ def main():
     parser=argparse.ArgumentParser();parser.add_argument('--test',type=validate_factor);parser.add_argument('--seconds',type=float,default=8);parser.add_argument('--adb',type=str,default='')
     args=parser.parse_args()
     if args.adb:transport.save_custom_adb(args.adb)
-    c=Controller()
+    c=Controller(auto_connect=(args.test is not None))
     try:
         if args.test is None:gui(c)
         else:exercise(c,args.test,args.seconds)

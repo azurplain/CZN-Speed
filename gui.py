@@ -71,14 +71,28 @@ def gui(c):
     window.geometry(f'700x600+{max(0, x)}+{max(0, y)}')
 
     current_factor = 1.0
-    disconnected = False
+    mode = 'connected' if getattr(c, 'connected', True) else 'searching'
     disconnect_err = ''
+    connect_err = ''
+    connect_busy = False
+    next_search_at = 0.0
+    connect_results = queue.Queue()
     POLL_INTERVAL_MS = 1000
+    SEARCH_INTERVAL_SEC = 2.5
     last_snapshot = None
 
-    region_key = 'region_cn' if getattr(c, 'profile', {}).get('name') == 'cn' else 'region_global'
-    android_ver = getattr(c, 'android_version', '?')
-    game_ver = getattr(c, 'game_version', 'unknown')
+    def current_region_key():
+        return 'region_cn' if getattr(c, 'profile', {}).get('name') == 'cn' else 'region_global'
+
+    def current_badge_text():
+        if mode != 'connected':
+            return f" {t('badge_standby')} "
+        return f" {t(current_region_key())} {getattr(c, 'game_version', 'unknown')} · A{getattr(c, 'android_version', '?')} #{getattr(c, 'instance_index', '?')} "
+
+    def current_subtitle_text():
+        if mode != 'connected' or not getattr(c, 'serial', None):
+            return t('subtitle_waiting')
+        return t('subtitle', serial=c.serial)
 
     # --- Header Section ---
     header = ctk.CTkFrame(window, fg_color='transparent')
@@ -112,7 +126,7 @@ def gui(c):
 
     badge_instance = ctk.CTkLabel(
         title_row,
-        text=f' {t(region_key)} {game_ver} · A{android_ver} #{c.instance_index} ',
+        text=current_badge_text(),
         font=('Microsoft YaHei UI', 11, 'bold'),
         text_color='#38BDF8',
         fg_color='#0C2D48',
@@ -126,7 +140,7 @@ def gui(c):
 
     subtitle_label = ctk.CTkLabel(
         sub_row,
-        text=t('subtitle', serial=c.serial),
+        text=current_subtitle_text(),
         font=('Microsoft YaHei UI', 11),
         text_color=TEXT_SECONDARY,
     )
@@ -275,6 +289,18 @@ def gui(c):
     )
     scheduler_label.pack(side='right')
 
+    btn_retry = ctk.CTkButton(
+        telemetry_top,
+        text=t('btn_retry'),
+        font=('Microsoft YaHei UI', 11, 'bold'),
+        width=76,
+        height=24,
+        corner_radius=6,
+        fg_color=ACCENT_PRIMARY,
+        hover_color=ACCENT_HOVER,
+        text_color='#FFFFFF',
+    )
+
     multiplier_display = ctk.CTkLabel(
         status_card,
         text=t('mult_1x'),
@@ -358,24 +384,52 @@ def gui(c):
         finally:
             slider_syncing = False
 
+    def set_controls_enabled(enabled):
+        st = 'normal' if enabled else 'disabled'
+        for btn in buttons.values():
+            btn.configure(state=st)
+        factor_slider.configure(state=st)
+        guard_switch.configure(state=st)
+
     def mark_disconnected(reason, exc):
-        nonlocal disconnected, disconnect_err
-        if disconnected:
+        nonlocal mode, disconnect_err
+        if mode == 'disconnected':
             return
-        disconnected = True
+        mode = 'disconnected'
         disconnect_err = str(exc)
         if hasattr(c, 'record_fault'):
             c.record_fault(reason, disconnect_err)
-        for btn in buttons.values():
-            btn.configure(state='disabled')
-        factor_slider.configure(state='disabled')
-        guard_switch.configure(state='disabled')
+        if hasattr(c, 'detach'):
+            c.detach()
+        set_controls_enabled(False)
+        badge_instance.configure(text=current_badge_text())
+        subtitle_label.configure(text=current_subtitle_text())
         scene_badge.configure(text=t('scene_disconnected'), text_color=ERR_COLOR)
         error_label.configure(text=t('tip_disconnected', err=disconnect_err), text_color=ERR_COLOR)
+        btn_retry.pack(side='right', padx=(0, 8))
+
+    def start_searching():
+        nonlocal mode, disconnect_err, connect_err, last_snapshot, next_search_at
+        btn_retry.pack_forget()
+        mode = 'searching'
+        disconnect_err = ''
+        connect_err = ''
+        last_snapshot = None
+        next_search_at = 0.0
+        set_controls_enabled(False)
+        badge_instance.configure(text=current_badge_text())
+        subtitle_label.configure(text=current_subtitle_text())
+        scene_badge.configure(text=t('scene_searching'), text_color=WARN_COLOR)
+        scheduler_label.configure(text=t('sched_count', n=0))
+        multiplier_display.configure(text=t('mult_1x'), text_color=TEXT_PRIMARY)
+        error_label.configure(text=t('subtitle_waiting'), text_color=TEXT_MUTED)
+        trigger_connect_attempt()
+
+    btn_retry.configure(command=start_searching)
 
     def setfactor(v):
         nonlocal current_factor
-        if disconnected:
+        if mode != 'connected':
             return
         v = round(float(v) * 2) / 2
         try:
@@ -386,7 +440,7 @@ def gui(c):
             mark_disconnected('factor_error', e)
 
     def on_slider_change(val):
-        if slider_syncing or disconnected:
+        if slider_syncing or mode != 'connected':
             return
         snapped = round(float(val) * 2) / 2
         slider_val_label.configure(text=t('slider_label', val=snapped))
@@ -410,7 +464,7 @@ def gui(c):
     guard_var = ctk.BooleanVar(value=True)
 
     def on_guard_toggle():
-        if disconnected:
+        if mode != 'connected':
             return
         try:
             if hasattr(c, 'set_guard'):
@@ -511,11 +565,12 @@ def gui(c):
         save_language(lang)
         window.title(t('window_title'))
         header_title_label.configure(text=t('header_title'))
-        badge_instance.configure(text=f' {t(region_key)} {game_ver} · A{android_ver} #{c.instance_index} ')
-        subtitle_label.configure(text=t('subtitle', serial=c.serial))
+        badge_instance.configure(text=current_badge_text())
+        subtitle_label.configure(text=current_subtitle_text())
         btn_mumu_dir.configure(text=t('btn_mumu_dir'))
         btn_magisk.configure(text=t('btn_magisk'))
         btn_donate.configure(text=t('btn_donate'))
+        btn_retry.configure(text=t('btn_retry'))
         ctrl_title_label.configure(text=t('ctrl_title'))
         guard_switch.configure(text=t('guard_switch'))
         for val, key_name, key_hint in presets:
@@ -523,9 +578,14 @@ def gui(c):
         slider_val_label.configure(text=t('slider_label', val=current_factor))
         hotkey_label.configure(text=t('hotkey_err', errs=', '.join(hotkeys.errors)) if hotkeys.errors else t('hotkey_ok'))
         footer_note_label.configure(text=t('footer_note'))
-        if disconnected:
+        if mode == 'disconnected':
             scene_badge.configure(text=t('scene_disconnected'), text_color=ERR_COLOR)
             error_label.configure(text=t('tip_disconnected', err=disconnect_err), text_color=ERR_COLOR)
+        elif mode == 'searching':
+            scene_badge.configure(text=t('scene_searching'), text_color=WARN_COLOR)
+            scheduler_label.configure(text=t('sched_count', n=0))
+            multiplier_display.configure(text=t('mult_1x'))
+            error_label.configure(text=connect_err or t('subtitle_waiting'), text_color=WARN_COLOR if connect_err else TEXT_MUTED)
         elif last_snapshot is not None:
             render_snapshot(last_snapshot)
         else:
@@ -537,20 +597,72 @@ def gui(c):
     lang_menu.configure(command=on_language_change)
 
     def hotkey_poll():
-        if disconnected:
-            return
-        for value in hotkeys.poll():
-            setfactor(value)
-            if disconnected:
-                return
+        if mode == 'connected':
+            for value in hotkeys.poll():
+                setfactor(value)
+                if mode != 'connected':
+                    break
+        else:
+            hotkeys.poll()
         window.after(50, hotkey_poll)
 
     window.after(50, hotkey_poll)
 
     last_state = None
 
+    def trigger_connect_attempt():
+        nonlocal connect_busy
+        if mode != 'searching' or connect_busy:
+            return
+        connect_busy = True
+
+        def worker():
+            try:
+                c.connect()
+                connect_results.put((True, ''))
+            except Exception as exc:
+                connect_results.put((False, str(exc)))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def search_loop():
+        nonlocal connect_busy, connect_err, mode, current_factor, last_state, next_search_at
+        if mode == 'searching':
+            while True:
+                try:
+                    ok, msg = connect_results.get_nowait()
+                except queue.Empty:
+                    break
+                connect_busy = False
+                if ok:
+                    mode = 'connected'
+                    connect_err = ''
+                    current_factor = 1.0
+                    last_state = None
+                    set_controls_enabled(True)
+                    refresh_button_styles(1.0)
+                    badge_instance.configure(text=current_badge_text())
+                    subtitle_label.configure(text=current_subtitle_text())
+                    if hasattr(c, 'set_guard'):
+                        try:
+                            c.set_guard(guard_var.get())
+                        except Exception:
+                            pass
+                    window.after(100, poll)
+                    return
+                else:
+                    connect_err = msg
+                    next_search_at = time.monotonic() + SEARCH_INTERVAL_SEC
+                    scene_badge.configure(text=t('scene_searching'), text_color=WARN_COLOR)
+                    error_label.configure(text=msg, text_color=WARN_COLOR)
+            if not connect_busy and time.monotonic() >= next_search_at:
+                trigger_connect_attempt()
+        window.after(250, search_loop)
+
     def poll():
         nonlocal last_state, current_factor, last_snapshot
+        if mode != 'connected':
+            return
         try:
             s = c.heartbeat()
             last_snapshot = s
@@ -569,7 +681,15 @@ def gui(c):
             return
         window.after(POLL_INTERVAL_MS, poll)
 
-    window.after(100, poll)
+    if mode == 'connected':
+        set_controls_enabled(True)
+        window.after(100, poll)
+    else:
+        set_controls_enabled(False)
+        scene_badge.configure(text=t('scene_searching'), text_color=WARN_COLOR)
+        error_label.configure(text=t('subtitle_waiting'), text_color=TEXT_MUTED)
+        trigger_connect_attempt()
+    window.after(250, search_loop)
     try:
         window.mainloop()
     finally:

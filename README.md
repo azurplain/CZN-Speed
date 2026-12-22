@@ -50,8 +50,8 @@
 ## 安装与使用方法
 
 ### 方式 A：下载开箱即用 EXE 便携包（推荐，无需安装 Python）
-1. 前往 [Releases](https://github.com/azurplain/CZN-Speed/releases/latest) 下载便携压缩包（`CZN-Speed-v4.0.2-win64.zip`）并解压到任意目录。
-2. 启动 MuMu 模拟器 12 / 15 并打开《卡厄思梦境》，直接双击 **`CZN-Speed.exe`** 即可使用（内置 `mumu_magisk_lsposed_oneclick`，如需首次安装或修复 Magisk，点击控制台 **「安装/修复 Magisk」** 即可，无需额外下载）。
+1. 前往 [Releases](https://github.com/azurplain/CZN-Speed/releases/latest) 下载便携压缩包（`CZN-Speed-v4.1-win64.zip`）并解压到任意目录。
+2. **随时双击 `CZN-Speed.exe` 即可打开控制台**（无需先启动游戏！）：新用户可直接点击 **「安装/修复 Magisk」** 或 **「指定 MuMu 目录」**；后台每 2.5 秒自动搜索 MuMu 12 / 15 中的《卡厄思梦境》进程，进入游戏后自动连接上线；断连后也可点击 **「重新搜索」** 一键重连，无需重启软件。
 
 ### 方式 B：从源码运行
 1. 右键点击 **`创建桌面快捷方式.ps1`** → 选择 **「使用 PowerShell 运行」**，脚本会自动在**桌面**生成 **`卡厄思倍速控制台`** 快捷方式（或双击项目目录内的 **`启动倍速控制台.bat`**，首次启动会自动在 `.venv` 中安装 `customtkinter`）。
@@ -125,6 +125,10 @@ zig build-exe -target x86_64-linux-musl -lc -O ReleaseFast -static -fstrip -j4 -
 ---
 
 ## 更新日志
+
+### v4.1 (2026-12-22)
+- **免先开游戏随时秒开控制台 + 后台自动寻游戏**：`Controller(auto_connect=False)` 支持未开游戏/未装 Magisk 时直接打开控制面板，方便新用户第一时间点击 **「安装/修复 Magisk」**、**「指定 MuMu 目录」** 或切换五语。
+- **自动连接与一键重新搜索**：待机状态下后台每 2.5 秒非阻塞自动探测并挂载已启动的国际服/国服游戏进程；游戏退出或断连后自动释放会话，点击 **「重新搜索」** 即可原地重连，无需关闭重启控制台。
 
 ### v4.0.2 (2026-12-22)
 - **内置一键 Magisk 安装脚本全五语交互**：为 `tools/mumu_magisk_lsposed_oneclick/Install-Mumu-Magisk-Vector.ps1` 增加 `-Lang` 五语交互支持（安装前确认、选择设备地址、手动重启提示、安装结果与收尾指引全流程随控制台语言自动切换，不改动底层刷机逻辑），并去除重复清单刷屏。

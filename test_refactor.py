@@ -241,5 +241,19 @@ class NativeControllerProbeTests(unittest.TestCase):
    with patch.object(i18n,'CONFIG_PATH',cfg):
     i18n.save_language('ko')
     self.assertEqual(i18n.load_language(),'ko')
+ def test_controller_deferred_connect_and_detach(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp)
+   with patch.object(cn,'ROOT',root),patch.object(cn,'LOG_PATH',root/'evidence/log.jsonl'),patch.object(cn,'LOG_BACKUP_PATH',root/'evidence/log.prev.jsonl'),patch.object(cn,'NATIVE_STATE',root/'state.json'):
+    c=cn.Controller(auto_connect=False)
+    try:
+     self.assertFalse(c.connected)
+     self.assertIsNotNone(c.lock)
+     c.detach()
+     self.assertFalse(c.connected)
+     self.assertIsNotNone(c.lock)
+     self.assertFalse(c.log.closed)
+    finally:
+     c.close()
 if __name__=='__main__':unittest.main()
 
