@@ -641,6 +641,35 @@ function Enable-AdbRoot {
     Fail "重启后 adbd 仍未获得 root。请再次检查：设备设置 -> 开发者选项 -> Root 权限，并确认重启的是当前 Android 12 或 Android 15 实例。"
 }
 
+function Get-GitHubReleaseViaWeb {
+    param([string]$Repository)
+    $req = [System.Net.HttpWebRequest]::Create("https://github.com/$Repository/releases/latest")
+    $req.UserAgent = "Mumu-Magisk-LSPosed-OneClick/1.0.2"
+    $req.AllowAutoRedirect = $true
+    $resp = $req.GetResponse()
+    $finalUri = $resp.ResponseUri.AbsoluteUri
+    $resp.Close()
+    if ($finalUri -notmatch "/releases/tag/([^/?#]+)") {
+        Fail "无法从 GitHub 网页解析 $Repository 最新版本标签：$finalUri"
+    }
+    $tag = $Matches[1]
+    $html = (Invoke-WebRequest -UseBasicParsing -Headers @{ "User-Agent" = "Mumu-Magisk-LSPosed-OneClick/1.0.2" } -Uri "https://github.com/$Repository/releases/expanded_assets/$tag").Content
+    $pattern = "/$([regex]::Escape($Repository))/releases/download/$([regex]::Escape($tag))/([^`"''<>?#]+)"
+    $seen = @{}
+    $list = @()
+    foreach ($m in [regex]::Matches($html, $pattern)) {
+        $name = [System.Uri]::UnescapeDataString($m.Groups[1].Value)
+        if (-not $seen.ContainsKey($name)) {
+            $seen[$name] = $true
+            $list += [pscustomobject]@{
+                name = $name
+                browser_download_url = "https://github.com$($m.Value)"
+            }
+        }
+    }
+    return [pscustomobject]@{ tag_name = $tag; assets = $list }
+}
+
 function Get-GitHubReleaseAsset {
     param(
         [Parameter(Mandatory = $true)][string]$Repository,
@@ -652,8 +681,17 @@ function Get-GitHubReleaseAsset {
         "Accept" = "application/vnd.github+json"
         "X-GitHub-Api-Version" = "2022-11-28"
     }
+    if (-not [string]::IsNullOrWhiteSpace($env:GITHUB_TOKEN)) {
+        $headers["Authorization"] = "Bearer $($env:GITHUB_TOKEN)"
+    }
     Write-Step "查询 $Repository 最新稳定版"
-    $release = Invoke-RestMethod -UseBasicParsing -Headers $headers -Uri "https://api.github.com/repos/$Repository/releases/latest"
+    $release = $null
+    try {
+        $release = Invoke-RestMethod -UseBasicParsing -Headers $headers -Uri "https://api.github.com/repos/$Repository/releases/latest"
+    } catch {
+        Write-Step "GitHub API 查询受限（可能因共享代理限流），自动切换为网页解析模式..."
+        $release = Get-GitHubReleaseViaWeb -Repository $Repository
+    }
     $assets = @($release.assets | Where-Object $Selector)
     if ($assets.Count -eq 0) {
         Fail "在 $Repository 的最新稳定版 $($release.tag_name) 中找不到匹配的安装包。"
@@ -674,6 +712,8 @@ function Get-GitHubReleaseAsset {
             $cachedOk = ($cachedHash -eq $expected)
         } elseif ($null -ne $asset.PSObject.Properties["size"]) {
             $cachedOk = ((Get-Item -LiteralPath $target).Length -eq [int64]$asset.size)
+        } elseif ((Get-Item -LiteralPath $target).Length -gt 102400) {
+            $cachedOk = $true
         }
         if ($cachedOk) {
             Write-Step "复用已校验下载：$($asset.name) ($($release.tag_name))"
@@ -683,7 +723,8 @@ function Get-GitHubReleaseAsset {
     }
 
     Write-Step "下载 $($asset.name) ($($release.tag_name))"
-    Invoke-WebRequest -UseBasicParsing -Headers $headers -Uri $asset.browser_download_url -OutFile $target
+    $dlHeaders = @{ "User-Agent" = "Mumu-Magisk-LSPosed-OneClick/1.0.2" }
+    Invoke-WebRequest -UseBasicParsing -Headers $dlHeaders -Uri $asset.browser_download_url -OutFile $target
 
     if ($null -ne $expected) {
         $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $target).Hash.ToLowerInvariant()
