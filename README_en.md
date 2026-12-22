@@ -1,7 +1,7 @@
 # CZN-Speed
 
 <p align="center">
-  <a href="README.md">简体中文</a> · <a href="README_zh-TW.md">繁體中文</a> · <b>English</b> · <a href="README_ja.md">日本語</a>
+  <a href="README.md">简体中文</a> · <a href="README_zh-TW.md">繁體中文</a> · <b>English</b> · <a href="README_ja.md">日本語</a> · <a href="README_ko.md">한국어</a>
 </p>
 
 An external timeline speed console for *Chaos Zero Nightmare* (**Global & CN servers**) running on **MuMu Player 12 / 15 (Android 12 & 15, Global & CN editions)**.

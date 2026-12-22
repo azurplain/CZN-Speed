@@ -1,7 +1,7 @@
 # CZN-Speed
 
 <p align="center">
-  <a href="README.md">简体中文</a> · <a href="README_zh-TW.md">繁體中文</a> · <a href="README_en.md">English</a> · <b>日本語</b>
+  <a href="README.md">简体中文</a> · <a href="README_zh-TW.md">繁體中文</a> · <a href="README_en.md">English</a> · <b>日本語</b> · <a href="README_ko.md">한국어</a>
 </p>
 
 **MuMu Player 12 / 15（Android 12 & 15、グローバル版・中国版 MuMu 両対応）** 向けの『カオスゼロナイトメア』（*Chaos Zero Nightmare* **グローバル版 & 中国版**）外部倍速コンソールです。

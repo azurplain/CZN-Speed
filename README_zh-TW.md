@@ -1,7 +1,7 @@
 # CZN-Speed
 
 <p align="center">
-  <a href="README.md">简体中文</a> · <b>繁體中文</b> · <a href="README_en.md">English</a> · <a href="README_ja.md">日本語</a>
+  <a href="README.md">简体中文</a> · <b>繁體中文</b> · <a href="README_en.md">English</a> · <a href="README_ja.md">日本語</a> · <a href="README_ko.md">한국어</a>
 </p>
 
 面向 **MuMu 模擬器 12 / 15（Android 12 & 15，相容國際版與陸服版 MuMu）** 的《卡厄思夢境》（*Chaos Zero Nightmare* **國際服 & 陸服**）外部時間軸流速控制台。

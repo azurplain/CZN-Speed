@@ -1,7 +1,7 @@
 # CZN-Speed
 
 <p align="center">
-  <b>简体中文</b> · <a href="README_zh-TW.md">繁體中文</a> · <a href="README_en.md">English</a> · <a href="README_ja.md">日本語</a>
+  <b>简体中文</b> · <a href="README_zh-TW.md">繁體中文</a> · <a href="README_en.md">English</a> · <a href="README_ja.md">日本語</a> · <a href="README_ko.md">한국어</a>
 </p>
 
 面向 **MuMu 模拟器 12 / 15（Android 12 & 15，兼容国际版与国服版 MuMu）** 的《卡厄思梦境》（*Chaos Zero Nightmare* **国际服 & 国服**）外部时间轴流速控制台。
@@ -14,7 +14,7 @@
 
 - **无侵入外部控制**：零进程内模块注入、零 `ptrace` 调试附加（`TracerPid=0`），避免传统 Hook 方案带来的内存模块痕迹。
 - **全场景流速叠加**：支持战斗、剧情对话、随机事件演出及 UI 过渡动画加速；倍率直接叠加在游戏当前流速之上（例如游戏内置 `2.0×` 叠加额外 `1.5×` = 实际 `3.0×`）。
-- **CustomTkinter 暗色控制台（四语支持）**：内置 **简体中文 / 繁體中文 / English / 日本語** 实时切换，动态展示区服、Android 版本、场景状态与已调整调度器数量；内置 **「指定 MuMu 目录」**、**「修复 Magisk」** 与 **「赞赏支持」** 快捷入口。
+- **CustomTkinter 暗色控制台（五语支持）**：内置 **简体中文 / 繁體中文 / English / 日本語 / 한국어** 实时切换，动态展示区服、Android 版本、场景状态与已调整调度器数量；内置 **「指定 MuMu 目录」**、**「修复 Magisk」** 与 **「赞赏支持」** 快捷入口。
 - **系统级全局热键与精细滑块**：支持 `Alt + 1`（`1.0×`）、`Alt + 2`（`1.5×`）、`Alt + 3`（`2.0×`）、`Alt + 4`（`5.0×`）、`Alt + 5`（`10.0×`），并内置 `1.0× ~ 10.0×`（步进 `0.5×`）滑块，无需切出模拟器窗口即可随时升降速。
 - **自动状态卫生与稳定性保护**：
   - 采用纯内核 `procfs`（`/proc/<pid>/oom_score_adj` + `/proc/<pid>/stat`）以 `1000ms` 间隔检测前后台与进程存活状态，**不调用 `dumpsys activity activities`**，避免高频触发 MuMu Android 15 `system_server` 窗口可见性计算空指针崩溃，且不产生额外 `su` 调用痕迹。
@@ -123,6 +123,9 @@ zig build-exe -target x86_64-linux-musl -lc -O ReleaseFast -static -fstrip -j4 -
 ---
 
 ## 更新日志
+
+### v3.9.1 (2026-12-22)
+- **新增韩语（한국어）支持**：`i18n.py` 与控制台语言切换新增韩语，补充 [README_ko.md](README_ko.md)，现已完整支持 **简中 / 繁中 / 英文 / 日语 / 韩语** 五语界面与文档。
 
 ### v3.9 (2026-12-22)
 - **四语界面与四语文档**：新增 `i18n.py`，控制台支持 **简体中文 / 繁體中文 / English / 日本語** 实时切换并持久化保存；新增繁中、英文、日语完整 README。
