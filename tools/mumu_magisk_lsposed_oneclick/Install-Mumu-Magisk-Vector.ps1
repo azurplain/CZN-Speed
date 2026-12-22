@@ -8,7 +8,8 @@ param(
     [switch]$AutoReboot,
     [int]$BootTimeoutSeconds = 480,
     [switch]$ReplaceManager,
-    [switch]$Force
+    [switch]$Force,
+    [string]$Lang = "zh_CN"
 )
 
 Set-StrictMode -Version 2.0
@@ -28,6 +29,252 @@ $ToolVersion = "1.0.2"
 $Device = ""
 $Stamp = Get-Date -Format "yyyyMMdd-HHmmss"
 $HostLog = Join-Path $LogRoot "install-$Stamp.log"
+
+$UiTable = @{
+    "zh_CN" = @{
+        tool_banner="Mumu Android 12 / 15 Magisk + LSPosed 一键安装工具"
+        sel_title="================ 选择 Mumu 设备 ================"
+        sel_list="adb devices 当前记录的局域网设备："
+        sel_none1="adb devices 当前没有列出局域网设备。"
+        sel_none2="请在 Mumu 中查看桥接网络 IP，然后在下方直接输入。"
+        sel_hint="可输入列表编号、IP 或 IP:端口；只输入 IP 时默认使用 5555。"
+        sel_prompt="Mumu 设备地址"
+        sel_bad_idx="编号无效，请重新输入。"
+        sel_bad_addr="地址格式无效。示例：192.168.1.42 或 192.168.1.42:5555"
+        sel_done="已选择 Mumu 设备："
+        rb1_title="================ 需要手动重启 Mumu ================"
+        rb1_desc="ADB root 当前没有生效。请确认 Root 权限已开启。"
+        rb_switch="请现在切换到当前设备窗口并执行："
+        rb_step1="  1. 点击重启设备。"
+        rb_step2="  2. 点击重启后回到此窗口输入 RESTART；脚本会继续等待设备完成启动。"
+        rb_prompt="已重启设备？输入 RESTART"
+        rb1_abort="未确认手动重启，安装已停止。"
+        rb2_title="================ 请手动重启 Mumu 设备 ================"
+        rb2_abort="未确认手动重启。NeoZygisk 与 Vector 已安装但尚未加载；请稍后手动重启设备。"
+        pre_title="================ 安装前必须确认 ================"
+        pre1="1. 当前 Mumu 实例的 Android 版本是 Android 12 或 Android 15。"
+        pre2="2. 已开启 Root 权限：设备设置 -> 开发者选项 -> Root 权限。"
+        pre3="3. 已开启系统读写：设备设置 -> 开发者选项 -> 磁盘共享 -> 可写系统盘。"
+        pre4="4. 已开启网络桥接模式：设备设置 -> 网络 -> 网络桥接模式。"
+        pre5="5. 已开启 ADB；电脑和 Mumu 位于同一局域网。"
+        pre6="6. 已为当前实例创建快照。"
+        pre_warn1="如果上述任意设置刚修改过，请先在 Mumu 重启当前设备。"
+        pre_warn2="安装过程中还会要求手动重启一次。"
+        pre_prompt="确认以上 6 项均已完成？输入 YES"
+        pre_abort="用户取消。请完成安装前设置后再运行。"
+        res_title="================ 安装结果 ================"
+        neo_ok="NeoZygisk 注入检查通过。"
+        neo_wait="请完成下方的 MuMu Root 切换和第二次重启。"
+        neo_none="尚未生成 NeoZygisk 运行时状态；完成第二次重启后再检查。"
+        log_host="主机日志："
+        log_dev="设备日志：/data/local/tmp/mumu-magisk-oneclick.log 和 /data/local/tmp/magisk_init.log"
+        no_mgr="没有检测到 Magisk App，请从下载目录手动安装 Magisk APK。"
+        mag_title="================ 请在 Magisk 中完成 ================"
+        mag1="1. 打开 模块页面，开启 NeoZygisk（Zygisk）。"
+        mag2="2. 开启 Vector（LSPosed）。"
+        mag3="3. 本方案使用 NeoZygisk，请不要同时开启 Magisk 设置页里的内置 Zygisk。"
+        mm_title="================ 请在 Mumu 中完成 ================"
+        mm1="1. 返回当前设备窗口。"
+        mm2="2. 确认两个模块均为启用状态后，再在 Mumu 中关闭 Root 权限：设备设置 -> 开发者选项 -> Root 权限。"
+        mm3="3. 点击重启设备，不要在 Magisk 中重启。"
+        mm4="4. 重启完成后打开 NeoZygisk 检查状态；正常应为 zygote64: injected。"
+    }
+    "zh_TW" = @{
+        tool_banner="Mumu Android 12 / 15 Magisk + LSPosed 一鍵安裝工具"
+        sel_title="================ 選擇 Mumu 裝置 ================"
+        sel_list="adb devices 目前記錄的區網裝置："
+        sel_none1="adb devices 目前沒有列出區網裝置。"
+        sel_none2="請在 Mumu 中查看橋接網路 IP，然後在下方直接輸入。"
+        sel_hint="可輸入列表編號、IP 或 IP:連接埠；只輸入 IP 時預設使用 5555。"
+        sel_prompt="Mumu 裝置位址"
+        sel_bad_idx="編號無效，請重新輸入。"
+        sel_bad_addr="位址格式無效。範例：192.168.1.42 或 192.168.1.42:5555"
+        sel_done="已選擇 Mumu 裝置："
+        rb1_title="================ 需要手動重啟 Mumu ================"
+        rb1_desc="ADB root 目前未生效。請確認 Root 權限已開啟。"
+        rb_switch="請現在切換到目前裝置視窗並執行："
+        rb_step1="  1. 點擊重啟裝置。"
+        rb_step2="  2. 點擊重啟後回到此視窗輸入 RESTART；腳本會繼續等待啟動完成。"
+        rb_prompt="已重啟裝置？輸入 RESTART"
+        rb1_abort="未確認手動重啟，安裝已停止。"
+        rb2_title="================ 請手動重啟 Mumu 裝置 ================"
+        rb2_abort="未確認手動重啟。NeoZygisk 與 Vector 已安裝但尚未載入；請稍後手動重啟裝置。"
+        pre_title="================ 安裝前必須確認 ================"
+        pre1="1. 目前 Mumu 實例的 Android 版本是 Android 12 或 Android 15。"
+        pre2="2. 已開啟 Root 權限：裝置設定 -> 開發者選項 -> Root 權限。"
+        pre3="3. 已開啟系統讀寫：裝置設定 -> 開發者選項 -> 磁碟共享 -> 可寫系統碟。"
+        pre4="4. 已開啟網路橋接模式：裝置設定 -> 網路 -> 網路橋接模式。"
+        pre5="5. 已開啟 ADB；電腦和 Mumu 位於同一區網。"
+        pre6="6. 已為目前實例建立快照。"
+        pre_warn1="如果上述任意設定剛修改過，請先在 Mumu 重啟目前裝置。"
+        pre_warn2="安裝過程中還會要求手動重啟一次。"
+        pre_prompt="確認以上 6 項均已完成？輸入 YES"
+        pre_abort="使用者取消。請完成安裝前設定後再執行。"
+        res_title="================ 安裝結果 ================"
+        neo_ok="NeoZygisk 注入檢查通過。"
+        neo_wait="請完成下方的 MuMu Root 切換和第二次重啟。"
+        neo_none="尚未產生 NeoZygisk 執行狀態；完成第二次重啟後再檢查。"
+        log_host="主機日誌："
+        log_dev="裝置日誌：/data/local/tmp/mumu-magisk-oneclick.log 與 /data/local/tmp/magisk_init.log"
+        no_mgr="未偵測到 Magisk App，請從下載目錄手動安裝 Magisk APK。"
+        mag_title="================ 請在 Magisk 中完成 ================"
+        mag1="1. 開啟 模組頁面，啟用 NeoZygisk（Zygisk）。"
+        mag2="2. 啟用 Vector（LSPosed）。"
+        mag3="3. 本方案使用 NeoZygisk，請勿同時開啟 Magisk 設定頁中的內建 Zygisk。"
+        mm_title="================ 請在 Mumu 中完成 ================"
+        mm1="1. 返回目前裝置視窗。"
+        mm2="2. 確認兩個模組均已啟用後，再於 Mumu 中關閉 Root 權限。"
+        mm3="3. 點擊重啟裝置，請勿在 Magisk 中重啟。"
+        mm4="4. 重啟完成後開啟 NeoZygisk 檢查狀態；正常應為 zygote64: injected。"
+    }
+    "en" = @{
+        tool_banner="MuMu Android 12 / 15 Magisk + LSPosed One-Click Installer"
+        sel_title="================ Select MuMu Device ================"
+        sel_list="LAN devices currently listed by adb devices:"
+        sel_none1="No LAN devices are currently listed by adb devices."
+        sel_none2="Check the bridged IP in MuMu settings and enter it below."
+        sel_hint="Enter list index, IP, or IP:Port (default port is 5555)."
+        sel_prompt="MuMu device address"
+        sel_bad_idx="Invalid index, please try again."
+        sel_bad_addr="Invalid address format. Example: 192.168.1.42 or 192.168.1.42:5555"
+        sel_done="Selected MuMu device: "
+        rb1_title="================ Manual MuMu Restart Required ================"
+        rb1_desc="ADB root is not active yet. Please verify built-in Root is enabled."
+        rb_switch="Switch to the MuMu window now and:"
+        rb_step1="  1. Click Restart Device."
+        rb_step2="  2. Return here and type RESTART; the script will wait for boot completion."
+        rb_prompt="Device restarted? Type RESTART"
+        rb1_abort="Manual restart not confirmed. Installation aborted."
+        rb2_title="================ Please Restart MuMu Manually ================"
+        rb2_abort="Manual restart not confirmed. Modules are installed; please restart MuMu later."
+        pre_title="================ Pre-Install Checklist ================"
+        pre1="1. Target MuMu instance runs Android 12 or Android 15."
+        pre2="2. Built-in Root is enabled: Device Settings -> Root."
+        pre3="3. Writable System Disk is enabled: Device Settings -> Disk Sharing -> Writable System Disk."
+        pre4="4. Network Bridge Mode is enabled: Device Settings -> Network -> Bridge Mode."
+        pre5="5. ADB debugging is enabled and PC/MuMu are on the same LAN."
+        pre6="6. A snapshot has been created for this instance."
+        pre_warn1="If you just changed any setting above, restart MuMu first."
+        pre_warn2="One manual restart will also be required during installation."
+        pre_prompt="Confirm all 6 items are ready? Type YES"
+        pre_abort="Cancelled by user. Complete the checklist and retry."
+        res_title="================ Installation Result ================"
+        neo_ok="NeoZygisk injection check passed."
+        neo_wait="Complete the MuMu Root toggle and second restart below."
+        neo_none="NeoZygisk runtime status not generated yet; check after the second restart."
+        log_host="Host log: "
+        log_dev="Device logs: /data/local/tmp/mumu-magisk-oneclick.log & /data/local/tmp/magisk_init.log"
+        no_mgr="Magisk App not detected; install Magisk APK manually from work/downloads."
+        mag_title="================ Complete in Magisk ================"
+        mag1="1. Open Modules and enable NeoZygisk (Zygisk)."
+        mag2="2. Enable Vector (LSPosed)."
+        mag3="3. Keep Magisk built-in Zygisk OFF (NeoZygisk is used instead)."
+        mm_title="================ Complete in MuMu ================"
+        mm1="1. Return to the MuMu window."
+        mm2="2. After confirming both modules are enabled, turn OFF MuMu built-in Root."
+        mm3="3. Restart MuMu from MuMu menu (do NOT reboot inside Magisk)."
+        mm4="4. After reboot, check NeoZygisk status (expected: zygote64: injected)."
+    }
+    "ja" = @{
+        tool_banner="MuMu Android 12 / 15 Magisk + LSPosed ワンクリック導入ツール"
+        sel_title="================ MuMu デバイス選択 ================"
+        sel_list="adb devices で検出された LAN デバイス："
+        sel_none1="adb devices に LAN デバイスが表示されていません。"
+        sel_none2="MuMu のネットワーク設定でブリッジ IP を確認し、下に入力してください。"
+        sel_hint="番号、IP、または IP:ポート を入力（IP のみの場合は 5555 を使用）。"
+        sel_prompt="MuMu デバイスアドレス"
+        sel_bad_idx="番号が無効です。再入力してください。"
+        sel_bad_addr="形式が無効です。例：192.168.1.42 または 192.168.1.42:5555"
+        sel_done="選択された MuMu デバイス："
+        rb1_title="================ MuMu の手動再起動が必要です ================"
+        rb1_desc="ADB root が有効ではありません。内蔵 Root 権限がオンか確認してください。"
+        rb_switch="MuMu ウィンドウに切り替えて以下を実行してください："
+        rb_step1="  1. 「デバイスを再起動」をクリック。"
+        rb_step2="  2. この画面に戻り RESTART と入力してください。起動完了まで待機します。"
+        rb_prompt="再起動しましたか？ RESTART と入力"
+        rb1_abort="手動再起動が確認されなかったため中止しました。"
+        rb2_title="================ MuMu を手動で再起動してください ================"
+        rb2_abort="手動再起動が未確認です。モジュール導入済みのため後ほど再起動してください。"
+        pre_title="================ インストール前の必須確認 ================"
+        pre1="1. 対象の MuMu インスタンスが Android 12 または Android 15 である。"
+        pre2="2. 内蔵 Root 権限が有効：デバイス設定 -> Root 権限。"
+        pre3="3. システムディスク書き込み可能が有効：デバイス設定 -> ディスク共有。"
+        pre4="4. ネットワークブリッジモードが有効：デバイス設定 -> ネットワーク。"
+        pre5="5. ADB デバッグが有効で、PC と MuMu が同一 LAN にある。"
+        pre6="6. スナップショットを作成済み。"
+        pre_warn1="上記設定を変更した直後の場合は、先に MuMu を再起動してください。"
+        pre_warn2="導入の途中で 1 回手動再起動が必要です。"
+        pre_prompt="上記 6 項目を確認しましたか？ YES と入力"
+        pre_abort="キャンセルされました。事前設定を完了してから再実行してください。"
+        res_title="================ インストール結果 ================"
+        neo_ok="NeoZygisk インジェクション確認に合格しました。"
+        neo_wait="以下の MuMu Root オフ切替と 2 回目の再起動を完了してください。"
+        neo_none="NeoZygisk 状態が未生成です。2 回目の再起動後に再確認してください。"
+        log_host="ホストログ："
+        log_dev="デバイスログ：/data/local/tmp/mumu-magisk-oneclick.log / /data/local/tmp/magisk_init.log"
+        no_mgr="Magisk App が未検出です。downloads から手動インストールしてください。"
+        mag_title="================ Magisk での手順 ================"
+        mag1="1. モジュール画面で NeoZygisk（Zygisk）を有効化。"
+        mag2="2. Vector（LSPosed）を有効化。"
+        mag3="3. Magisk 内蔵の Zygisk はオフのままにしてください。"
+        mm_title="================ MuMu での手順 ================"
+        mm1="1. MuMu ウィンドウに戻る。"
+        mm2="2. 両モジュールの有効化を確認後、MuMu の内蔵 Root 権限をオフにする。"
+        mm3="3. Magisk 内ではなく MuMu メニューからデバイスを再起動する。"
+        mm4="4. 再起動後、NeoZygisk が zygote64: injected になっているか確認。"
+    }
+    "ko" = @{
+        tool_banner="MuMu Android 12 / 15 Magisk + LSPosed 원클릭 설치 도구"
+        sel_title="================ MuMu 장치 선택 ================"
+        sel_list="adb devices에 표시된 LAN 장치:"
+        sel_none1="adb devices에 LAN 장치가 표시되지 않았습니다."
+        sel_none2="MuMu 설정에서 브리지 IP를 확인한 뒤 아래에 입력하세요."
+        sel_hint="목록 번호, IP 또는 IP:포트를 입력 (IP만 입력 시 5555 기본 사용)."
+        sel_prompt="MuMu 장치 주소"
+        sel_bad_idx="잘못된 번호입니다. 다시 입력하세요."
+        sel_bad_addr="주소 형식이 잘못되었습니다. 예: 192.168.1.42 또는 192.168.1.42:5555"
+        sel_done="선택된 MuMu 장치: "
+        rb1_title="================ MuMu 수동 재시작 필요 ================"
+        rb1_desc="ADB root가 활성화되지 않았습니다. 내장 Root 권한이 켜져 있는지 확인하세요."
+        rb_switch="MuMu 창으로 전환하여 아래 작업을 진행하세요:"
+        rb_step1="  1. 장치 재시작을 클릭하세요."
+        rb_step2="  2. 이 창으로 돌아와 RESTART를 입력하면 부팅 완료까지 대기합니다."
+        rb_prompt="재시작했나요? RESTART 입력"
+        rb1_abort="수동 재시작이 확인되지 않아 설치를 중지했습니다."
+        rb2_title="================ MuMu 장치를 수동으로 재시작하세요 ================"
+        rb2_abort="수동 재시작 미확인. 모듈은 설치되었으니 나중에 MuMu를 재시작하세요."
+        pre_title="================ 설치 전 필수 확인 ================"
+        pre1="1. 현재 MuMu 인스턴스가 Android 12 또는 Android 15입니다."
+        pre2="2. 내장 Root 권한이 켜져 있습니다: 장치 설정 -> Root 권한."
+        pre3="3. 쓰기 가능한 시스템 디스크가 켜져 있습니다: 장치 설정 -> 디스크 공유."
+        pre4="4. 네트워크 브리지 모드가 켜져 있습니다: 장치 설정 -> 네트워크."
+        pre5="5. ADB 디버깅이 켜져 있고 PC와 MuMu가 동일 LAN에 있습니다."
+        pre6="6. 현재 인스턴스의 스냅샷을 생성했습니다."
+        pre_warn1="위 설정을 방금 변경했다면 먼저 MuMu를 재시작하세요."
+        pre_warn2="설치 도중 수동 재시작이 한 번 더 필요합니다."
+        pre_prompt="위 6개 항목을 모두 완료했나요? YES 입력"
+        pre_abort="사용자가 취소했습니다. 설정 완료 후 다시 실행하세요."
+        res_title="================ 설치 결과 ================"
+        neo_ok="NeoZygisk 인젝션 검사를 통과했습니다."
+        neo_wait="아래 MuMu Root 해제 및 두 번째 재시작을 완료하세요."
+        neo_none="NeoZygisk 런타임 상태가 아직 생성되지 않았습니다. 재시작 후 확인하세요."
+        log_host="호스트 로그: "
+        log_dev="장치 로그: /data/local/tmp/mumu-magisk-oneclick.log / /data/local/tmp/magisk_init.log"
+        no_mgr="Magisk 앱이 감지되지 않았습니다. downloads에서 수동 설치하세요."
+        mag_title="================ Magisk에서 완료할 작업 ================"
+        mag1="1. 모듈 탭에서 NeoZygisk(Zygisk)를 활성화하세요."
+        mag2="2. Vector(LSPosed)를 활성화하세요."
+        mag3="3. Magisk 설정의 내장 Zygisk는 꺼두세요."
+        mm_title="================ MuMu에서 완료할 작업 ================"
+        mm1="1. MuMu 창으로 돌아가세요."
+        mm2="2. 두 모듈이 켜져 있는지 확인한 뒤 MuMu 내장 Root 권한을 끄세요."
+        mm3="3. Magisk 내부가 아닌 MuMu 메뉴에서 장치를 재시작하세요."
+        mm4="4. 재시작 후 NeoZygisk 상태가 zygote64: injected인지 확인하세요."
+    }
+}
+$UiLang = if ($UiTable.ContainsKey($Lang)) { $Lang } else { "zh_CN" }
+$Ui = $UiTable[$UiLang]
+function Msg([string]$Key) { return $Ui[$Key] }
 
 New-Item -ItemType Directory -Force -Path $WorkRoot, $DownloadRoot, $LogRoot, $BackupRoot, $ConfigRoot | Out-Null
 
@@ -268,17 +515,17 @@ function Select-MumuDevice {
     }
 
     Write-Host ""
-    Write-Host "================ 选择 Mumu 设备 ================" -ForegroundColor Cyan
+    Write-Host (Msg "sel_title") -ForegroundColor Cyan
     if ($networkDevices.Count -gt 0) {
-        Write-Host "adb devices 当前记录的局域网设备："
+        Write-Host (Msg "sel_list")
         for ($i = 0; $i -lt $networkDevices.Count; $i++) {
             Write-Host ("  {0}. {1}  [{2}]" -f ($i + 1), $networkDevices[$i].Serial, $networkDevices[$i].State)
         }
     } else {
-        Write-Host "adb devices 当前没有列出局域网设备。"
-        Write-Host "请在 Mumu 中查看桥接网络 IP，然后在下方直接输入。"
+        Write-Host (Msg "sel_none1")
+        Write-Host (Msg "sel_none2")
     }
-    Write-Host "可输入列表编号、IP 或 IP:端口；只输入 IP 时默认使用 5555。"
+    Write-Host (Msg "sel_hint")
 
     $saved = ""
     if (Test-Path -LiteralPath $DeviceConfigPath) {
@@ -289,7 +536,7 @@ function Select-MumuDevice {
     }
 
     while ($true) {
-        $inputValue = Read-EditableDefault -Prompt "Mumu 设备地址" -DefaultValue $saved
+        $inputValue = Read-EditableDefault -Prompt (Msg "sel_prompt") -DefaultValue $saved
         $trimmed = ([string]$inputValue).Trim()
 
         if ($trimmed -match '^[0-9]+$') {
@@ -297,19 +544,19 @@ function Select-MumuDevice {
             if ($index -ge 1 -and $index -le $networkDevices.Count) {
                 $selected = $networkDevices[$index - 1].Serial
             } else {
-                Write-Host "编号无效，请重新输入。" -ForegroundColor Yellow
+                Write-Host (Msg "sel_bad_idx") -ForegroundColor Yellow
                 continue
             }
         } else {
             $selected = Normalize-DeviceAddress $trimmed
             if ([string]::IsNullOrWhiteSpace($selected)) {
-                Write-Host "地址格式无效。示例：192.168.1.42 或 192.168.1.42:5555" -ForegroundColor Yellow
+                Write-Host (Msg "sel_bad_addr") -ForegroundColor Yellow
                 continue
             }
         }
 
         [System.IO.File]::WriteAllText($DeviceConfigPath, $selected, (New-Object System.Text.UTF8Encoding($false)))
-        Write-Step "已选择 Mumu 设备：$selected"
+        Write-Step ((Msg "sel_done") + $selected)
         return $selected
     }
 }
@@ -368,15 +615,15 @@ function Enable-AdbRoot {
     }
 
     Write-Host ""
-    Write-Host "================ 需要手动重启 Mumu ================" -ForegroundColor Yellow
-    Write-Host "ADB root 当前没有生效。请确认 Root 权限已开启。" -ForegroundColor Yellow
-    Write-Host "请现在切换到当前设备窗口并执行："
-    Write-Host "  1. 点击重启设备。"
-    Write-Host "  2. 点击重启后回到此窗口输入 RESTART；脚本会继续等待设备完成启动。"
+    Write-Host (Msg "rb1_title") -ForegroundColor Yellow
+    Write-Host (Msg "rb1_desc") -ForegroundColor Yellow
+    Write-Host (Msg "rb_switch")
+    Write-Host (Msg "rb_step1")
+    Write-Host (Msg "rb_step2")
     $beforeBootId = Get-DeviceBootId
-    $answer = Read-Host "已重启设备？输入 RESTART"
+    $answer = Read-Host (Msg "rb_prompt")
     if ($answer -ne "RESTART") {
-        Fail "未确认手动重启，安装已停止。"
+        Fail (Msg "rb1_abort")
     }
     Wait-ForRestartCompletion -PreviousBootId $beforeBootId -TimeoutSeconds $BootTimeoutSeconds
 
@@ -522,34 +769,34 @@ function Request-ManualMumuRestart {
     )
 
     Write-Host ""
-    Write-Host "================ 请手动重启 Mumu 设备 ================" -ForegroundColor Yellow
+    Write-Host (Msg "rb2_title") -ForegroundColor Yellow
     Write-Host $Reason -ForegroundColor Yellow
-    Write-Host "请现在切换到当前设备窗口并执行："
-    Write-Host "  1. 点击重启设备。"
-    Write-Host "  2. 点击重启后回到此窗口输入 RESTART；脚本会继续等待设备完成启动。"
-    $answer = Read-Host "已重启设备？输入 RESTART"
+    Write-Host (Msg "rb_switch")
+    Write-Host (Msg "rb_step1")
+    Write-Host (Msg "rb_step2")
+    $answer = Read-Host (Msg "rb_prompt")
     if ($answer -ne "RESTART") {
-        Fail "未确认手动重启。NeoZygisk 与 Vector 已安装但尚未加载；请稍后手动重启设备。"
+        Fail (Msg "rb2_abort")
     }
     Wait-ForRestartCompletion -PreviousBootId $PreviousBootId -TimeoutSeconds $BootTimeoutSeconds
 }
 
-Write-Step "Mumu Android 12 / 15 Magisk + LSPosed 一键安装工具 $ToolVersion"
+Write-Step ("{0} {1}" -f (Msg "tool_banner"), $ToolVersion)
 Write-Host ""
-Write-Host "================ 安装前必须确认 ================" -ForegroundColor Cyan
-Write-Host "1. 当前 Mumu 实例的 Android 版本是 Android 12 或 Android 15。"
-Write-Host "2. 已开启 Root 权限：设备设置 -> 开发者选项 -> Root 权限。"
-Write-Host "3. 已开启系统读写：设备设置 -> 开发者选项 -> 磁盘共享 -> 可写系统盘。"
-Write-Host "4. 已开启网络桥接模式：设备设置 -> 网络 -> 网络桥接模式。"
-Write-Host "5. 已开启 ADB；电脑和 Mumu 位于同一局域网。"
-Write-Host "6. 已为当前实例创建快照。"
+Write-Host (Msg "pre_title") -ForegroundColor Cyan
+Write-Host (Msg "pre1")
+Write-Host (Msg "pre2")
+Write-Host (Msg "pre3")
+Write-Host (Msg "pre4")
+Write-Host (Msg "pre5")
+Write-Host (Msg "pre6")
 Write-Host ""
-Write-Host "如果上述任意设置刚修改过，请先在 Mumu 重启当前设备。" -ForegroundColor Yellow
-Write-Host "安装过程中还会要求手动重启一次。" -ForegroundColor Yellow
+Write-Host (Msg "pre_warn1") -ForegroundColor Yellow
+Write-Host (Msg "pre_warn2") -ForegroundColor Yellow
 Write-Host ""
 if (-not $Force) {
-    $answer = Read-Host "确认以上 6 项均已完成？输入 YES"
-    if ($answer -ne "YES") { Fail "用户取消。请完成安装前设置后再运行。" }
+    $answer = Read-Host (Msg "pre_prompt")
+    if ($answer -ne "YES") { Fail (Msg "pre_abort") }
 }
 
 $Device = Select-MumuDevice
@@ -1414,38 +1661,38 @@ Invoke-Adb -Arguments @("shell", "chmod", "0755", "/data/local/tmp/mumu-verify-m
 $frameworkCheck = Invoke-Adb -Arguments @("shell", "/debug_ramdisk/su", "-c", "/data/local/tmp/mumu-verify-modules.sh") -AllowFail
 
 Write-Host ""
-Write-Host "================ 安装结果 ================"
+Write-Host (Msg "res_title")
 Write-Host "Magisk: $($magiskVersion.Output)"
 Write-Host "SU: $($suCheck.Output)"
 Write-Host $frameworkCheck.Output
 $neoStatusLine = ($frameworkCheck.Output -split "`r?`n" | Where-Object { $_ -match 'zygote64:' } | Select-Object -First 1)
 if (-not [string]::IsNullOrWhiteSpace($neoStatusLine) -and $neoStatusLine -match 'injected' -and $neoStatusLine -notmatch 'not injected') {
-    Write-Host "NeoZygisk 注入检查通过。" -ForegroundColor Green
+    Write-Host (Msg "neo_ok") -ForegroundColor Green
 } elseif (-not [string]::IsNullOrWhiteSpace($neoStatusLine)) {
-    Write-Host "NeoZygisk 当前状态：$neoStatusLine" -ForegroundColor Yellow
-    Write-Host "请完成下方的 MuMu Root 切换和第二次重启。本版本会备份并隔离 /data/adb/ksud，使官方 NeoZygisk 只检测到 Magisk；不会修改 NeoZygisk。" -ForegroundColor Yellow
+    Write-Host "NeoZygisk: $neoStatusLine" -ForegroundColor Yellow
+    Write-Host (Msg "neo_wait") -ForegroundColor Yellow
 } else {
-    Write-Host "尚未生成 NeoZygisk 运行时状态；完成第二次重启后再检查。" -ForegroundColor Yellow
+    Write-Host (Msg "neo_none") -ForegroundColor Yellow
 }
-Write-Host "主机日志：$HostLog"
-Write-Host "设备日志：/data/local/tmp/mumu-magisk-oneclick.log 和 /data/local/tmp/magisk_init.log"
+Write-Host ((Msg "log_host") + $HostLog)
+Write-Host (Msg "log_dev")
 
-Write-Step "打开 Magisk App"
+Write-Step "Open Magisk App"
 $managerCheck = Invoke-Adb -Arguments @("shell", "pm", "path", "com.topjohnwu.magisk") -AllowFail -Quiet
 if ($managerCheck.Code -eq 0 -and $managerCheck.Output -match "package:") {
     Invoke-Adb -Arguments @("shell", "monkey", "-p", "com.topjohnwu.magisk", "-c", "android.intent.category.LAUNCHER", "1") -AllowFail -Quiet | Out-Null
 } else {
-    Write-Host "没有检测到 Magisk App，请从下载目录手动安装 Magisk APK。" -ForegroundColor Yellow
+    Write-Host (Msg "no_mgr") -ForegroundColor Yellow
 }
 
 Write-Host ""
-Write-Host "================ 请在 Magisk 中完成 ================" -ForegroundColor Cyan
-Write-Host "1. 打开 模块页面，开启 NeoZygisk（Zygisk）。"
-Write-Host "2. 开启 Vector（LSPosed）。"
-Write-Host "3. 本方案使用 NeoZygisk，请不要同时开启 Magisk 设置页里的内置 Zygisk。"
+Write-Host (Msg "mag_title") -ForegroundColor Cyan
+Write-Host (Msg "mag1")
+Write-Host (Msg "mag2")
+Write-Host (Msg "mag3")
 Write-Host ""
-Write-Host "================ 请在 Mumu 中完成 ================" -ForegroundColor Cyan
-Write-Host "1. 返回当前设备窗口。"
-Write-Host "2. 确认两个模块均为启用状态后，再在 Mumu 中关闭 Root 权限：设备设置 -> 开发者选项 -> Root 权限。"
-Write-Host "3. 点击重启设备，不要在 Magisk 中重启。"
-Write-Host "4. 重启完成后打开 NeoZygisk 检查状态；正常应为 zygote64: injected，且系统中只有一个 monitor。安装器下载并原样安装官方 NeoZygisk。"
+Write-Host (Msg "mm_title") -ForegroundColor Cyan
+Write-Host (Msg "mm1")
+Write-Host (Msg "mm2")
+Write-Host (Msg "mm3")
+Write-Host (Msg "mm4")

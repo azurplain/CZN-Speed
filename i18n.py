@@ -18,7 +18,7 @@ CODE_TO_LABEL = {code: label for code, label in LANG_CHOICES}
 
 STRINGS = {
     'zh_CN': {
-        'window_title': 'CZN-Speed · 卡厄思外部倍速控制台 v4.0.1',
+        'window_title': 'CZN-Speed · 卡厄思外部倍速控制台 v4.0.2',
         'header_title': '卡厄思梦境 · 外部倍速控制台',
         'region_global': '国际服',
         'region_cn': '国服',
@@ -60,7 +60,7 @@ STRINGS = {
         'donate_close': '关闭',
     },
     'zh_TW': {
-        'window_title': 'CZN-Speed · 卡厄思外部倍速控制台 v4.0.1',
+        'window_title': 'CZN-Speed · 卡厄思外部倍速控制台 v4.0.2',
         'header_title': '卡厄思夢境 · 外部倍速控制台',
         'region_global': '國際服',
         'region_cn': '陸服',
@@ -102,7 +102,7 @@ STRINGS = {
         'donate_close': '關閉',
     },
     'en': {
-        'window_title': 'CZN-Speed · External Speed Console v4.0.1',
+        'window_title': 'CZN-Speed · External Speed Console v4.0.2',
         'header_title': 'Chaos Zero Nightmare · Speed Console',
         'region_global': 'Global',
         'region_cn': 'CN',
@@ -144,7 +144,7 @@ STRINGS = {
         'donate_close': 'Close',
     },
     'ja': {
-        'window_title': 'CZN-Speed · 外部倍速コンソール v4.0.1',
+        'window_title': 'CZN-Speed · 外部倍速コンソール v4.0.2',
         'header_title': 'カオスゼロナイトメア · 外部倍速制御',
         'region_global': 'グローバル版',
         'region_cn': '中国版',
@@ -186,7 +186,7 @@ STRINGS = {
         'donate_close': '閉じる',
     },
     'ko': {
-        'window_title': 'CZN-Speed · 외부 배속 콘솔 v4.0.1',
+        'window_title': 'CZN-Speed · 외부 배속 콘솔 v4.0.2',
         'header_title': '카오스 제로 나이트메어 · 외부 배속 콘솔',
         'region_global': '글로벌',
         'region_cn': '중국 서버',

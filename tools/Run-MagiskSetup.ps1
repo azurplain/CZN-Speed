@@ -107,16 +107,17 @@ $Messages = @{
 }
 $T = $Messages[$L]
 
-# 1. Always show prerequisites upfront before any ADB/environment checks
-Write-Host ""
-Write-Host $T.banner -ForegroundColor Cyan
-Write-Host $T.pre1
-Write-Host $T.pre2
-Write-Host $T.pre3
-Write-Host $T.pre4
-Write-Host $T.pre5
-Write-Host $T.after_tip -ForegroundColor Yellow
-Write-Host ""
+function Show-Prerequisites {
+    Write-Host ""
+    Write-Host $T.banner -ForegroundColor Cyan
+    Write-Host $T.pre1
+    Write-Host $T.pre2
+    Write-Host $T.pre3
+    Write-Host $T.pre4
+    Write-Host $T.pre5
+    Write-Host $T.after_tip -ForegroundColor Yellow
+    Write-Host ""
+}
 
 function Resolve-AdbExe {
     param([string]$Explicit)
@@ -214,6 +215,7 @@ function Detect-MuMuBridgeEndpoint {
 
 $adbExe = Resolve-AdbExe -Explicit $AdbPath
 if (-not $adbExe) {
+    Show-Prerequisites
     Write-Host $T.adb_err -ForegroundColor Red
     exit 1
 }
@@ -221,6 +223,7 @@ Write-Host ($T.adb_ok -f $adbExe) -ForegroundColor Cyan
 
 $installerScript = Resolve-InstallerScript -ExplicitDir $InstallerDir
 if (-not $installerScript) {
+    Show-Prerequisites
     Write-Host $T.script_err -ForegroundColor Red
     exit 1
 }
@@ -240,4 +243,4 @@ if ($bridge) {
 }
 
 Write-Host ""
-& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $installerScript -AdbPath $adbExe
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $installerScript -AdbPath $adbExe -Lang $L
