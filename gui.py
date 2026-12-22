@@ -61,14 +61,14 @@ def gui(c):
 
     window = ctk.CTk()
     window.title(t('window_title'))
-    window.geometry('700x600')
+    window.geometry('700x670')
     window.resizable(False, False)
     window.configure(fg_color=BG_ROOT)
 
     window.update_idletasks()
     x = (window.winfo_screenwidth() - 700) // 2
-    y = (window.winfo_screenheight() - 600) // 2
-    window.geometry(f'700x600+{max(0, x)}+{max(0, y)}')
+    y = (window.winfo_screenheight() - 670) // 2
+    window.geometry(f'700x670+{max(0, x)}+{max(0, y)}')
 
     current_factor = 1.0
     mode = 'connected' if getattr(c, 'connected', True) else 'searching'
@@ -526,6 +526,34 @@ def gui(c):
     )
     footer_note_label.pack(anchor='w', pady=(3, 0))
 
+    # --- Post-Magisk Setup Guide Card ---
+    guide_card = ctk.CTkFrame(
+        window,
+        fg_color=BG_CARD,
+        corner_radius=10,
+        border_width=1,
+        border_color=BORDER_SUBTLE,
+    )
+    guide_card.pack(fill='x', padx=24, pady=(0, 14))
+
+    guide_title_label = ctk.CTkLabel(
+        guide_card,
+        text=t('guide_title'),
+        font=('Microsoft YaHei UI', 11, 'bold'),
+        text_color='#38BDF8',
+    )
+    guide_title_label.pack(anchor='w', padx=14, pady=(8, 2))
+
+    guide_body_label = ctk.CTkLabel(
+        guide_card,
+        text=t('guide_body'),
+        font=('Microsoft YaHei UI', 11),
+        text_color=TEXT_SECONDARY,
+        wraplength=624,
+        justify='left',
+    )
+    guide_body_label.pack(anchor='w', padx=14, pady=(0, 8))
+
     def render_snapshot(s):
         if not s['foreground']:
             scene_text, scene_col = t('scene_bg'), TEXT_SECONDARY
@@ -578,6 +606,8 @@ def gui(c):
         slider_val_label.configure(text=t('slider_label', val=current_factor))
         hotkey_label.configure(text=t('hotkey_err', errs=', '.join(hotkeys.errors)) if hotkeys.errors else t('hotkey_ok'))
         footer_note_label.configure(text=t('footer_note'))
+        guide_title_label.configure(text=t('guide_title'))
+        guide_body_label.configure(text=t('guide_body'))
         if mode == 'disconnected':
             scene_badge.configure(text=t('scene_disconnected'), text_color=ERR_COLOR)
             error_label.configure(text=t('tip_disconnected', err=disconnect_err), text_color=ERR_COLOR)

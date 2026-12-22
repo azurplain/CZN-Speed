@@ -41,16 +41,22 @@
 | **NeoZygisk** | `v2.4+` (`id=zygisksu`) | 替代内置 Zygisk，提供 `kernel_umount` 独立挂载命名空间隔离。 |
 | **Vector** | `zygisk_vector` | 适配 Android 15 的 LSPosed 框架模块（供按需加载通用功能模块）。 |
 
-> **模拟器设置要求**：底层框架部署完成后，请在 MuMu「设备设置」中**关闭模拟器自带的 Root 权限**，将网络恢复为默认 **NAT 模式**，仅保留 **ADB 调试** 开启。
+> **Magisk 安装后必做配置（缺一不可）**：
+> 1. 在 MuMu「设备设置」中**关闭模拟器自带 Root 权限**，并将网络**关闭桥接模式恢复为 NAT 模式**（仅保留 ADB 调试开启），重启模拟器。
+> 2. 在 Magisk **「超级用户」** 中允许 **`com.android.shell`** 获取超级管理员权限。
+> 3. 在 Magisk 设置中开启 **「强制黑名单（Enforce DenyList）」**（保持内置 Zygisk 关闭），并在黑名单中勾选：
+>    - **`com.tencent.czn`**（国服）
+>    - **`com.smilegate.chaoszero.stove.google`**（国际服）
+>    - **`com.stove.mstove.google`**（STOVE 客户端）
 >
-> **一键修复/重装 Magisk（更新 MuMu 后失效时）**：可直接点击控制台中的 **「修复 Magisk」**（或运行 `.\tools\Run-MagiskSetup.ps1`），脚本会自动定位本机 `adb.exe` 并自动读取当前 MuMu 桥接 IP 预填到默认选项，免去手动配置 `-AdbPath` 与手查 IP 的麻烦。
+> **一键安装/修复 Magisk（首次安装或更新 MuMu 后失效时）**：可直接点击控制台中的 **「安装/修复 Magisk」**（或运行 `.\tools\Run-MagiskSetup.ps1`），内置一键脚本自动定位 `adb.exe` 与桥接 IP。
 
 ---
 
 ## 安装与使用方法
 
 ### 方式 A：下载开箱即用 EXE 便携包（推荐，无需安装 Python）
-1. 前往 [Releases](https://github.com/azurplain/CZN-Speed/releases/latest) 下载便携压缩包（`CZN-Speed-v4.1.4-win64.zip`）并解压到任意目录。
+1. 前往 [Releases](https://github.com/azurplain/CZN-Speed/releases/latest) 下载便携压缩包（`CZN-Speed-v4.1.5-win64.zip`）并解压到任意目录。
 2. **随时双击 `CZN-Speed.exe` 即可打开控制台**（无需先启动游戏！）：新用户可直接点击 **「安装/修复 Magisk」** 或 **「指定 MuMu 目录」**；后台每 2.5 秒自动搜索 MuMu 12 / 15 中的《卡厄思梦境》进程，进入游戏后自动连接上线；断连后也可点击 **「重新搜索」** 一键重连，无需重启软件。
 
 ### 方式 B：从源码运行
@@ -125,6 +131,10 @@ zig build-exe -target x86_64-linux-musl -lc -O ReleaseFast -static -fstrip -j4 -
 ---
 
 ## 更新日志
+
+### v4.1.5 (2026-12-22)
+- **控制台底部新增「Magisk 安装后必做配置」五语指引卡片**：利用控制台下方空间清晰提醒用户安装完 Magisk 后关闭桥接模式（切回 NAT）与自带 Root、在超级用户中授权 `com.android.shell`、开启强制黑名单并勾选 `com.tencent.czn`、`com.smilegate.chaoszero.stove.google`、`com.stove.mstove.google`。
+- **同步补全一键安装脚本收尾提示与五语 README**：`Install-Mumu-Magisk-Vector.ps1` 与全部五份 README 均已同步该后续配置清单。
 
 ### v4.1.4 (2026-12-22)
 - **修复断连后点击「重新搜索」无法消费连接结果的 Bug**：修正 `gui.py` 中 `search_loop()` 首次连接成功后提前 `return` 导致后续点击「重新搜索」停在搜索中的问题，现在断连/切换网络模式后无需重启控制台，点击「重新搜索」即可直接重连。

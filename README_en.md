@@ -26,9 +26,13 @@ It adjusts the underlying Cocos engine `Scheduler::timeScale` via cross-process 
 ## Quick Start
 
 ### Option A: Portable EXE Package (Recommended, No Python Required)
-1. Download `CZN-Speed-v4.1.4-win64.zip` from [Releases](https://github.com/azurplain/CZN-Speed/releases/latest) and extract it anywhere.
-2. Start MuMu Player 12 / 15, open *Chaos Zero Nightmare* (Global or CN), and double-click **`CZN-Speed.exe`**.
-3. **Bundled Magisk Installer / Fixer**: [mumu_magisk_lsposed_oneclick](https://github.com/Bascter-Main/mumu_magisk_lsposed_oneclick) is bundled inside `tools/` (no separate download needed). Click **Install/Fix Magisk** in the console (or run `.\tools\Run-MagiskSetup.ps1`) for a localized checklist, automatic `adb.exe` detection, and automatic bridge IP detection.
+1. Download `CZN-Speed-v4.1.5-win64.zip` from [Releases](https://github.com/azurplain/CZN-Speed/releases/latest) and extract it anywhere.
+2. Double-click **`CZN-Speed.exe`** anytime (even before starting the game); it auto-detects MuMu 12 / 15 and *Chaos Zero Nightmare* (Global or CN).
+3. **Bundled Magisk Installer / Fixer**: Click **Install/Fix Magisk** in the console (or run `.\tools\Run-MagiskSetup.ps1`).
+4. **Post-Magisk Setup Checklist (Required)**:
+   - Disable **Network Bridge Mode** (switch back to **NAT**) and **built-in Root** in MuMu, then restart.
+   - In Magisk **Superuser**, grant root access to **`com.android.shell`**.
+   - In Magisk Settings, enable **Enforce DenyList** (keep built-in Zygisk OFF) and check: `com.tencent.czn`, `com.smilegate.chaoszero.stove.google`, `com.stove.mstove.google`.
 
 ### Option B: Run from Source / Build Portable EXE
 1. Requirements: Windows 10/11, Python 3.12+; launch via `启动倍速控制台.bat` or `Start-Speed.ps1`.

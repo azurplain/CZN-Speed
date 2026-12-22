@@ -18,7 +18,7 @@ CODE_TO_LABEL = {code: label for code, label in LANG_CHOICES}
 
 STRINGS = {
     'zh_CN': {
-        'window_title': 'CZN-Speed · 卡厄思外部倍速控制台 v4.1.4',
+        'window_title': 'CZN-Speed · 卡厄思外部倍速控制台 v4.1.5',
         'header_title': '卡厄思梦境 · 外部倍速控制台',
         'region_global': '国际服',
         'region_cn': '国服',
@@ -54,6 +54,13 @@ STRINGS = {
         'hotkey_ok': '全局热键：Alt+1 原速 · Alt+2 1.5× · Alt+3 2× · Alt+4 5× · Alt+5 10×',
         'hotkey_err': '热键注册异常：{errs}',
         'footer_note': '安全保护：切出窗口/联机/选卡自动恢复原速，关闭控制台自动清理临时会话。',
+        'guide_title': 'Magisk 安装后必做配置（缺一不可）',
+        'guide_body': (
+            '1. 在 MuMu 设置中关闭「网络桥接模式」（切回 NAT）并关闭「自带 Root」，重启模拟器。\n'
+            '2. 在 Magisk「超级用户」中为 com.android.shell 开启超级管理员授权。\n'
+            '3. 在 Magisk 设置中开启「强制黑名单」（保持内置 Zygisk 关闭），并在黑名单中勾选：\n'
+            '   com.tencent.czn  ·  com.smilegate.chaoszero.stove.google  ·  com.stove.mstove.google'
+        ),
         'pick_mumu_title': '选择自定义 MuMu 安装目录（如 MuMuPlayer / nx_main / shell）',
         'pick_mumu_ok_title': '已保存 MuMu 目录',
         'pick_mumu_ok_msg': '已保存自定义 ADB 路径：\n{path}\n\n下次启动控制台将优先使用该目录。',
@@ -64,7 +71,7 @@ STRINGS = {
         'donate_close': '关闭',
     },
     'zh_TW': {
-        'window_title': 'CZN-Speed · 卡厄思外部倍速控制台 v4.1.4',
+        'window_title': 'CZN-Speed · 卡厄思外部倍速控制台 v4.1.5',
         'header_title': '卡厄思夢境 · 外部倍速控制台',
         'region_global': '國際服',
         'region_cn': '陸服',
@@ -100,6 +107,13 @@ STRINGS = {
         'hotkey_ok': '全域熱鍵：Alt+1 原速 · Alt+2 1.5× · Alt+3 2× · Alt+4 5× · Alt+5 10×',
         'hotkey_err': '熱鍵註冊異常：{errs}',
         'footer_note': '安全保護：切出視窗/連線/選卡自動恢復原速，關閉控制台自動清理暫存工作階段。',
+        'guide_title': 'Magisk 安裝後必做設定（缺一不可）',
+        'guide_body': (
+            '1. 在 MuMu 設定中關閉「網路橋接模式」（切回 NAT）並關閉「內建 Root」，重啟模擬器。\n'
+            '2. 在 Magisk「超級使用者」中為 com.android.shell 開啟超級管理員授權。\n'
+            '3. 在 Magisk 設定中啟用「強制黑名單」（保持內建 Zygisk 關閉），並在黑名單中勾選：\n'
+            '   com.tencent.czn  ·  com.smilegate.chaoszero.stove.google  ·  com.stove.mstove.google'
+        ),
         'pick_mumu_title': '選擇自訂 MuMu 安裝目錄（如 MuMuPlayer / nx_main / shell）',
         'pick_mumu_ok_title': '已儲存 MuMu 目錄',
         'pick_mumu_ok_msg': '已儲存自訂 ADB 路徑：\n{path}\n\n下次啟動控制台將優先使用該目錄。',
@@ -110,7 +124,7 @@ STRINGS = {
         'donate_close': '關閉',
     },
     'en': {
-        'window_title': 'CZN-Speed · External Speed Console v4.1.4',
+        'window_title': 'CZN-Speed · External Speed Console v4.1.5',
         'header_title': 'Chaos Zero Nightmare · Speed Console',
         'region_global': 'Global',
         'region_cn': 'CN',
@@ -146,6 +160,13 @@ STRINGS = {
         'hotkey_ok': 'Hotkeys: Alt+1 1× · Alt+2 1.5× · Alt+3 2× · Alt+4 5× · Alt+5 10×',
         'hotkey_err': 'Hotkey error: {errs}',
         'footer_note': 'Safety: Auto-restores 1× in background/Co-Op/popups; cleans temp session on exit.',
+        'guide_title': 'Post-Magisk Setup Checklist (Required)',
+        'guide_body': (
+            '1. Disable Network Bridge Mode (switch back to NAT) & built-in Root in MuMu, then restart.\n'
+            '2. In Magisk Superuser, grant root access to: com.android.shell\n'
+            '3. In Magisk Settings, enable Enforce DenyList (keep built-in Zygisk OFF) and check:\n'
+            '   com.tencent.czn  ·  com.smilegate.chaoszero.stove.google  ·  com.stove.mstove.google'
+        ),
         'pick_mumu_title': 'Select MuMu Installation Folder (e.g. MuMuPlayer / nx_main / shell)',
         'pick_mumu_ok_title': 'MuMu Path Saved',
         'pick_mumu_ok_msg': 'Saved custom ADB path:\n{path}\n\nWill be preferred on next launch.',
@@ -156,7 +177,7 @@ STRINGS = {
         'donate_close': 'Close',
     },
     'ja': {
-        'window_title': 'CZN-Speed · 外部倍速コンソール v4.1.4',
+        'window_title': 'CZN-Speed · 外部倍速コンソール v4.1.5',
         'header_title': 'カオスゼロナイトメア · 外部倍速制御',
         'region_global': 'グローバル版',
         'region_cn': '中国版',
@@ -192,6 +213,13 @@ STRINGS = {
         'hotkey_ok': 'ホットキー：Alt+1 1× · Alt+2 1.5× · Alt+3 2× · Alt+4 5× · Alt+5 10×',
         'hotkey_err': 'ホットキー登録失敗：{errs}',
         'footer_note': '安全保護：非アクティブ/マルチ/選択画面で自動復帰し、終了時に一時ファイルを削除します。',
+        'guide_title': 'Magisk 導入後の必須設定',
+        'guide_body': (
+            '1. MuMu 設定で「ブリッジモード」をオフ（NAT に戻す）＆内蔵 Root をオフにして再起動。\n'
+            '2. Magisk の「スーパーユーザー」で com.android.shell に管理者権限を許可。\n'
+            '3. Magisk 設定で「DenyList を適用」を有効化（内蔵 Zygisk はオフ）し、以下を追加：\n'
+            '   com.tencent.czn  ·  com.smilegate.chaoszero.stove.google  ·  com.stove.mstove.google'
+        ),
         'pick_mumu_title': 'MuMu インストール先フォルダを選択（MuMuPlayer / nx_main / shell）',
         'pick_mumu_ok_title': 'MuMu パスを保存しました',
         'pick_mumu_ok_msg': 'カスタム ADB パスを保存しました：\n{path}\n\n次回起動時から優先使用されます。',
@@ -202,7 +230,7 @@ STRINGS = {
         'donate_close': '閉じる',
     },
     'ko': {
-        'window_title': 'CZN-Speed · 외부 배속 콘솔 v4.1.4',
+        'window_title': 'CZN-Speed · 외부 배속 콘솔 v4.1.5',
         'header_title': '카오스 제로 나이트메어 · 외부 배속 콘솔',
         'region_global': '글로벌',
         'region_cn': '중국 서버',
@@ -238,6 +266,13 @@ STRINGS = {
         'hotkey_ok': '전역 단축키: Alt+1 1× · Alt+2 1.5× · Alt+3 2× · Alt+4 5× · Alt+5 10×',
         'hotkey_err': '단축키 등록 실패: {errs}',
         'footer_note': '안전 보호: 백그라운드/협동/선택 팝업 시 자동 1× 복구, 종료 시 임시 세션 삭제.',
+        'guide_title': 'Magisk 설치 후 필수 설정',
+        'guide_body': (
+            '1. MuMu 설정에서 「네트워크 브리지 모드」 해제(NAT 복원) 및 내장 Root 해제 후 재시작.\n'
+            '2. Magisk 「슈퍼유저」에서 com.android.shell 권한을 허용.\n'
+            '3. Magisk 설정에서 「DenyList 강제 적용」 활성화(내장 Zygisk는 끄기) 후 아래 항목 체크:\n'
+            '   com.tencent.czn  ·  com.smilegate.chaoszero.stove.google  ·  com.stove.mstove.google'
+        ),
         'pick_mumu_title': 'MuMu 설치 폴더 선택 (예: MuMuPlayer / nx_main / shell)',
         'pick_mumu_ok_title': 'MuMu 경로 저장 완료',
         'pick_mumu_ok_msg': '사용자 지정 ADB 경로가 저장되었습니다:\n{path}\n\n다음 실행부터 우선 사용됩니다.',

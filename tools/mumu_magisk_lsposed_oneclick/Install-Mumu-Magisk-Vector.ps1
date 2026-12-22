@@ -73,9 +73,10 @@ $UiTable = @{
         mag1="1. 打开 模块页面，开启 NeoZygisk（Zygisk）。"
         mag2="2. 开启 Vector（LSPosed）。"
         mag3="3. 本方案使用 NeoZygisk，请不要同时开启 Magisk 设置页里的内置 Zygisk。"
+        mag4="4. 在「超级用户」中授予 com.android.shell Root 权限；在设置中开启「强制黑名单」并勾选 com.tencent.czn、com.smilegate.chaoszero.stove.google、com.stove.mstove.google。"
         mm_title="================ 请在 Mumu 中完成 ================"
         mm1="1. 返回当前设备窗口。"
-        mm2="2. 确认两个模块均为启用状态后，再在 Mumu 中关闭 Root 权限：设备设置 -> 开发者选项 -> Root 权限。"
+        mm2="2. 确认模块与黑名单已配置后，在 Mumu 中关闭 Root 权限并关闭「网络桥接模式」（切回 NAT）。"
         mm3="3. 点击重启设备，不要在 Magisk 中重启。"
         mm4="4. 重启完成后打开 NeoZygisk 检查状态；正常应为 zygote64: injected。"
     }
@@ -121,9 +122,10 @@ $UiTable = @{
         mag1="1. 開啟 模組頁面，啟用 NeoZygisk（Zygisk）。"
         mag2="2. 啟用 Vector（LSPosed）。"
         mag3="3. 本方案使用 NeoZygisk，請勿同時開啟 Magisk 設定頁中的內建 Zygisk。"
+        mag4="4. 在「超級使用者」中授予 com.android.shell Root 權限；在設定中啟用「強制黑名單」並勾選 com.tencent.czn、com.smilegate.chaoszero.stove.google、com.stove.mstove.google。"
         mm_title="================ 請在 Mumu 中完成 ================"
         mm1="1. 返回目前裝置視窗。"
-        mm2="2. 確認兩個模組均已啟用後，再於 Mumu 中關閉 Root 權限。"
+        mm2="2. 確認模組與黑名單設定完成後，在 Mumu 中關閉 Root 權限並關閉「網路橋接模式」（切回 NAT）。"
         mm3="3. 點擊重啟裝置，請勿在 Magisk 中重啟。"
         mm4="4. 重啟完成後開啟 NeoZygisk 檢查狀態；正常應為 zygote64: injected。"
     }
@@ -169,9 +171,10 @@ $UiTable = @{
         mag1="1. Open Modules and enable NeoZygisk (Zygisk)."
         mag2="2. Enable Vector (LSPosed)."
         mag3="3. Keep Magisk built-in Zygisk OFF (NeoZygisk is used instead)."
+        mag4="4. In Superuser, grant root to com.android.shell; in Settings, enable Enforce DenyList and check: com.tencent.czn, com.smilegate.chaoszero.stove.google, com.stove.mstove.google."
         mm_title="================ Complete in MuMu ================"
         mm1="1. Return to the MuMu window."
-        mm2="2. After confirming both modules are enabled, turn OFF MuMu built-in Root."
+        mm2="2. Turn OFF MuMu built-in Root AND disable Network Bridge Mode (switch back to NAT)."
         mm3="3. Restart MuMu from MuMu menu (do NOT reboot inside Magisk)."
         mm4="4. After reboot, check NeoZygisk status (expected: zygote64: injected)."
     }
@@ -217,9 +220,10 @@ $UiTable = @{
         mag1="1. モジュール画面で NeoZygisk（Zygisk）を有効化。"
         mag2="2. Vector（LSPosed）を有効化。"
         mag3="3. Magisk 内蔵の Zygisk はオフのままにしてください。"
+        mag4="4. スーパーユーザーで com.android.shell を許可し、設定で「DenyList を適用」を有効化して com.tencent.czn / com.smilegate.chaoszero.stove.google / com.stove.mstove.google を追加してください。"
         mm_title="================ MuMu での手順 ================"
         mm1="1. MuMu ウィンドウに戻る。"
-        mm2="2. 両モジュールの有効化を確認後、MuMu の内蔵 Root 権限をオフにする。"
+        mm2="2. 設定確認後、MuMu の内蔵 Root とネットワークブリッジモードをオフ（NAT に戻す）にする。"
         mm3="3. Magisk 内ではなく MuMu メニューからデバイスを再起動する。"
         mm4="4. 再起動後、NeoZygisk が zygote64: injected になっているか確認。"
     }
@@ -265,9 +269,10 @@ $UiTable = @{
         mag1="1. 모듈 탭에서 NeoZygisk(Zygisk)를 활성화하세요."
         mag2="2. Vector(LSPosed)를 활성화하세요."
         mag3="3. Magisk 설정의 내장 Zygisk는 꺼두세요."
+        mag4="4. 슈퍼유저에서 com.android.shell 권한을 허용하고, 설정에서 DenyList 강제 적용을 켠 뒤 com.tencent.czn / com.smilegate.chaoszero.stove.google / com.stove.mstove.google을 체크하세요."
         mm_title="================ MuMu에서 완료할 작업 ================"
         mm1="1. MuMu 창으로 돌아가세요."
-        mm2="2. 두 모듈이 켜져 있는지 확인한 뒤 MuMu 내장 Root 권한을 끄세요."
+        mm2="2. 설정 확인 후 MuMu 내장 Root와 네트워크 브리지 모드를 끄고 NAT 모드로 되돌리세요."
         mm3="3. Magisk 내부가 아닌 MuMu 메뉴에서 장치를 재시작하세요."
         mm4="4. 재시작 후 NeoZygisk 상태가 zygote64: injected인지 확인하세요."
     }
@@ -1731,6 +1736,7 @@ Write-Host (Msg "mag_title") -ForegroundColor Cyan
 Write-Host (Msg "mag1")
 Write-Host (Msg "mag2")
 Write-Host (Msg "mag3")
+Write-Host (Msg "mag4")
 Write-Host ""
 Write-Host (Msg "mm_title") -ForegroundColor Cyan
 Write-Host (Msg "mm1")
