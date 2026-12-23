@@ -26,7 +26,7 @@
 ## クイックスタート
 
 ### 方法 A：ポータブル EXE 版を使う（推奨・Python 不要）
-1. [Releases](https://github.com/azurplain/CZN-Speed/releases/latest) から `CZN-Speed-v4.1.6-win64.zip` をダウンロードして任意のフォルダに展開します。
+1. [Releases](https://github.com/azurplain/CZN-Speed/releases/latest) から `CZN-Speed-v4.1.7-win64.zip` をダウンロードして任意のフォルダに展開します。
 2. ゲーム起動前でも **`CZN-Speed.exe`** を起動でき、MuMu 12 / 15 のゲームプロセスを自動検出します。
 3. **Magisk 導入・修復ツール同梱**：コンソールの **「Magisk 導入/修復」**（または `.\tools\Run-MagiskSetup.ps1`）から実行できます。
 4. **Magisk 導入後の必須設定**：

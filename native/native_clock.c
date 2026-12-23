@@ -53,11 +53,13 @@ static int schedulers(U *out){
 }
 static void restore(void){
  U live[MAX_SCHEDULERS];int n=schedulers(live);
+ if(n<0)return;
  for(int i=0;i<MAX_SCHEDULERS;i++)if(changes[i].valid){
-  for(int j=0;j<n;j++)if(live[j]==changes[i].p){float f;
+  int seen=0;
+  for(int j=0;j<n;j++)if(live[j]==changes[i].p){float f;seen=1;
    if(rd(live[j]+ts_off,&f,4)&&eq(f,changes[i].written)&&!wr(live[j]+ts_off,changes[i].original))failed=1;
   }
-  changes[i].valid=0;
+  if(seen)changes[i].valid=0;
  }
 }
 static int visited,hand,hud;
@@ -71,10 +73,10 @@ static void walk(U p,int depth,int in_select){
  if(!strcmp(name,"__10_Contents")){ready=1;return;}
  if(!strcmp(name,"wnd/game_hud_hand"))hand=1;
  if(!strcmp(name,"wnd/game_hud_bottom"))hud=1;
- if((!strncmp(name,"wnd/",4)&&strstr(name,"multiplay"))||strstr(name,"multiplay_"))coop=1;
- if(strstr(name,"r_spark")||strstr(name,"spark_root")||strstr(name,"rhythm_game")||strstr(name,"tycoon_rooty")||(!strncmp(name,"wnd/",4)&&(strstr(name,"card_select")||strstr(name,"select_card")||strstr(name,"spark"))))guard=1;
- if(!strcmp(name,"__390_Cache"))return;
- int child_select=in_select||!strcmp(name,"__123_HandCardSelectUI")||!strcmp(name,"__167_CardSelectDetail")||!strcmp(name,"__166_StorySelect");
+ if(!strncmp(name,"wnd/",4)&&strstr(name,"multiplay"))coop=1;
+ if(!strcmp(name,"rhythm_game")||!strcmp(name,"tycoon_rooty")||(!strncmp(name,"wnd/",4)&&(strstr(name,"card_select")||strstr(name,"select_card")||strstr(name,"spark")||strstr(name,"rhythm_game")||strstr(name,"tycoon_rooty"))))guard=1;
+ if(!strcmp(name,"__390_Cache")||!strcmp(name,"_Preload"))return;
+ int child_select=in_select||!strcmp(name,"__123_HandCardSelectUI")||!strcmp(name,"__167_CardSelectDetail")||!strcmp(name,"__166_StorySelect")||!strcmp(name,"r_spark_root");
  U a,b;memcpy(&a,node+children_off,8);memcpy(&b,node+children_off+8,8);
  if(b<a||(b-a)%8||(b-a)/8>1000)return;
  U children[1000];size_t count=(b-a)/8;
@@ -85,7 +87,8 @@ static void tick(void){
  if(!alive()){failed=1;stopping=1;return;}
  U live[MAX_SCHEDULERS];int n=schedulers(live);
  if(n<0){failed=1;factor=1;restore();return;}
- if(now()-scan_at>.025){visited=hand=hud=ready=coop=guard=0;walk(ptr(director+scene_off),0,0);battle=hand&&hud;scan_at=now();}
+ double scan_iv=(active&&factor>1.0f)?.025:.25;
+ if(now()-scan_at>scan_iv){visited=hand=hud=ready=coop=guard=0;walk(ptr(director+scene_off),0,0);battle=hand&&hud;scan_at=now();}
  if(!active||!ready||coop||(guard_enabled&&guard)||factor==1||now()-heartbeat>2.5||failed){restore();return;}
  for(int j=0;j<n;j++){
   float current;int tag;if(!rd(live[j]+ts_off,&current,4)||!rd(live[j]+tag_off,&tag,4)){failed=1;break;}
@@ -209,7 +212,7 @@ int main(int argc,char **argv){
  heartbeat=now();tick();status();
  char input[128];size_t used=0;
  while(!stopping){
-  struct pollfd p={STDIN_FILENO,POLLIN,0};int rc=poll(&p,1,20);
+  struct pollfd p={STDIN_FILENO,POLLIN,0};int rc=poll(&p,1,(active&&factor>1.0f)?20:100);
   if(rc>0&&(p.revents&(POLLIN|POLLHUP))){
    char c;ssize_t got=read(0,&c,1);if(got<=0)break;
    if(c=='\n'){

@@ -56,7 +56,7 @@
 ## 安装与使用方法
 
 ### 方式 A：下载开箱即用 EXE 便携包（推荐，无需安装 Python）
-1. 前往 [Releases](https://github.com/azurplain/CZN-Speed/releases/latest) 下载便携压缩包（`CZN-Speed-v4.1.6-win64.zip`）并解压到任意目录。
+1. 前往 [Releases](https://github.com/azurplain/CZN-Speed/releases/latest) 下载便携压缩包（`CZN-Speed-v4.1.7-win64.zip`）并解压到任意目录。
 2. **随时双击 `CZN-Speed.exe` 即可打开控制台**（无需先启动游戏！）：新用户可直接点击 **「安装/修复 Magisk」** 或 **「指定 MuMu 目录」**；后台每 2.5 秒自动搜索 MuMu 12 / 15 中的《卡厄思梦境》进程，进入游戏后自动连接上线；断连后也可点击 **「重新搜索」** 一键重连，无需重启软件。
 
 ### 方式 B：从源码运行
@@ -131,6 +131,13 @@ zig build-exe -target x86_64-linux-musl -lc -O ReleaseFast -static -fstrip -j4 -
 ---
 
 ## 更新日志
+
+### v4.1.7 (2026-12-23)
+- **全面审计并修复 Auto-Guard / 联机识别与调度器恢复边界问题**：
+  1. **修复卡牌/遗物确认弹窗（含灵光一闪完成界面）被误判为联机（`coop=true`）**：`wnd/overlay_popup_confirm_card_relic` 内含常驻占位节点 `n_multiplay_fate`，旧版 `strstr(name, "multiplay_")` 会将其误判为双人联机强制降 `1×`；现收紧为仅匹配 `wnd/` 联机窗口节点。
+  2. **修复 `r_spark_root` 常驻空容器导致灵光一闪结束后 `guard` 卡死为 `true`**：实机节点树确认 `r_spark_root` 在灵光一闪结束后不会销毁（仅清空子节点），现改为与 `__123_HandCardSelectUI` 相同的活跃子节点判定，结束即恢复倍速。
+  3. **剪枝 `_Preload` 预加载资源树并收紧小游戏匹配**：跳过 `_Preload`（避免扫描大量预加载 `.cfx`/`.sct` 资源路径引发误判并进一步降低开销），小游戏匹配收紧为精确名或 `wnd/` 前缀。
+  4. **加固 `restore()` 瞬态消失调度器恢复 + 自适应扫描频率**：`restore()` 仅在调度器实际出现在活跃列表并完成恢复后才清除基线槽位；前台加速时保持 `25ms` 极速扫描，原速或后台时自动降频至 `250ms` 省电。
 
 ### v4.1.6 (2026-12-22)
 - **修复「灵光一闪」界面开启防卡死保护仍出现卡牌空白/不显示的根本问题**：
