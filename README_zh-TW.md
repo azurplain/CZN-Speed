@@ -64,3 +64,9 @@
 <p align="center">
   <img src="assets/donate_qr.png" alt="WeChat Support QR" width="220" />
 </p>
+
+---
+
+## 開源授權
+
+本專案採用 **[GNU General Public License v3.0 (GPL-3.0)](LICENSE)** 授權條款。

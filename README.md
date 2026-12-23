@@ -229,3 +229,9 @@ zig build-exe -target x86_64-linux-musl -lc -O ReleaseFast -static -fstrip -j4 -
 <p align="center">
   <img src="assets/donate_qr.png" alt="微信赞赏码" width="220" />
 </p>
+
+---
+
+## 开源协议
+
+本项目基于 **[GNU General Public License v3.0 (GPL-3.0)](LICENSE)** 协议开源。

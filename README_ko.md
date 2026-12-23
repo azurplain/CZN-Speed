@@ -56,3 +56,9 @@
 <p align="center">
   <img src="assets/donate_qr.png" alt="WeChat Support QR" width="220" />
 </p>
+
+---
+
+## 라이선스
+
+이 프로젝트는 **[GNU General Public License v3.0 (GPL-3.0)](LICENSE)** 라이선스를 따릅니다.

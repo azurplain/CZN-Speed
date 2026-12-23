@@ -14,8 +14,8 @@ if (-not $ZigPath) {
         $ZigPath = $env:ZIG_EXE
     } elseif (Get-Command zig -ErrorAction SilentlyContinue) {
         $ZigPath = (Get-Command zig).Source
-    } elseif (Test-Path "C:\Users\31187\CZN-Speed-Lab\tools\zig-x86_64-windows-0.15.2\zig.exe") {
-        $ZigPath = "C:\Users\31187\CZN-Speed-Lab\tools\zig-x86_64-windows-0.15.2\zig.exe"
+    } elseif ($env:USERPROFILE -and (Test-Path (Join-Path $env:USERPROFILE "CZN-Speed-Lab\tools\zig-x86_64-windows-0.15.2\zig.exe"))) {
+        $ZigPath = Join-Path $env:USERPROFILE "CZN-Speed-Lab\tools\zig-x86_64-windows-0.15.2\zig.exe"
     } else {
         throw "Zig compiler not found. Install Zig 0.15.2+ or pass -ZigPath <path-to-zig.exe>."
     }

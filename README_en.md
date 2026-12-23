@@ -67,3 +67,9 @@ It adjusts the underlying Cocos engine `Scheduler::timeScale` via cross-process 
 <p align="center">
   <img src="assets/donate_qr.png" alt="WeChat Support QR" width="220" />
 </p>
+
+---
+
+## License
+
+This project is licensed under the **[GNU General Public License v3.0 (GPL-3.0)](LICENSE)**.

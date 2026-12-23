@@ -56,3 +56,9 @@
 <p align="center">
   <img src="assets/donate_qr.png" alt="WeChat Support QR" width="220" />
 </p>
+
+---
+
+## ライセンス
+
+本プロジェクトは **[GNU General Public License v3.0 (GPL-3.0)](LICENSE)** の下で公開されています。
